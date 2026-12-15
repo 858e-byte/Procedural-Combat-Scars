@@ -6,6 +6,8 @@
 
 #include <string>
 #include <string_view>
+#include <initializer_list>
+#include <utility>
 #include <vector>
 
 namespace PCS::Inject
@@ -58,7 +60,7 @@ namespace PCS::Inject
 		// whitespace-blind search: every run of blanks in the anchor matches any run of blanks in the text
 		inline bool Blank(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
 
-		inline std::vector<std::size_t> FindEnds(const std::string& t, std::string_view a)
+		inline std::vector<std::size_t> FindEnds(const std::string& t, std::string_view a, bool a_before = false)
 		{
 			std::vector<std::size_t> ends;
 			while (!a.empty() && Blank(a.front()))
@@ -90,12 +92,33 @@ namespace PCS::Inject
 					}
 				}
 				if (ok) {
-					// the block goes after the rest of the anchor's last line
-					const auto nl = t.find('\n', p);
-					ends.push_back(nl == std::string::npos ? t.size() : nl + 1);
+					// the block goes after the rest of the anchor's last line; or (a_before) at the start of its first line
+					if (a_before) {
+						const auto nl = start == 0 ? std::string::npos : t.rfind('\n', start - 1);
+						ends.push_back(nl == std::string::npos ? 0 : nl + 1);
+					} else {
+						const auto nl = t.find('\n', p);
+						ends.push_back(nl == std::string::npos ? t.size() : nl + 1);
+					}
 				}
 			}
 			return ends;
+		}
+
+		// 0.9.16: the first of several anchors found exactly once (Community Shaders' Lighting.hlsl changes from version to version)
+		inline bool InsertAt(std::string& t, std::initializer_list<std::pair<std::string_view, bool>> a_anchors, const std::string& a_block, const char* a_what, std::string& o_note)
+		{
+			std::string tried;
+			for (auto& [anchor, before] : a_anchors) {
+				const auto at = FindEnds(t, anchor, before);
+				if (at.size() == 1) {
+					t.insert(at[0], a_block);
+					return true;
+				}
+				tried += (tried.empty() ? "" : ", ") + std::to_string(at.size());
+			}
+			o_note = std::string(a_what) + ": no anchor found once (found " + tried + " times)";
+			return false;
 		}
 
 		inline bool InsertAfter(std::string& t, std::string_view a_anchor, const std::string& a_block, const char* a_what, std::string& o_note)
@@ -135,6 +158,20 @@ namespace PCS::Inject
 			"\t\tglossiness = saturate(glossiness + 0.5 * PCS_Gloss);\n"
 			"\t}\n"
 			"#\tendif\n";
+
+		// 0.9.16: the same for Community Shaders 2 (2.0.6, Bottled Shaders 2.0.14): linear lighting is a variant there (ENABLE_LL), and the
+		// colour is already in its working space: told to gamma and back (2.2) around ours
+		inline const std::string kColour2 = kGate +
+			"\t[branch] if (PCS_On)  // Procedural Combat Scars: the colour\n"
+			"\t{\n"
+			"#\t\tif defined(ENABLE_LL)\n"
+			"\t\tbaseColor.xyz = pow(saturate(PCS_Colour(pow(saturate(baseColor.xyz), 1.0 / 2.2))), 2.2);\n"
+			"#\t\telse\n"
+			"\t\tbaseColor.xyz = PCS_Colour(baseColor.xyz);\n"
+			"#\t\tendif\n"
+			"\t\tglossiness = saturate(glossiness + 0.5 * PCS_Gloss);\n"
+			"\t}\n"
+			"#\tendif\n";
 	}
 
 	inline Result Run(std::string_view a_src)
@@ -147,17 +184,26 @@ namespace PCS::Inject
 		}
 		std::string t = detail::Unix(a_src);
 		std::string note;
-		const bool  ok =
-			detail::InsertAfter(t, "cbuffer AlphaTestRefBuffer : register(b11)\n{\n\tfloat AlphaTestRefRS : packoffset(c0);\n}\n",
-				detail::kInclude, "include", note) &&
-			detail::InsertAfter(t,
-				"baseColor = float4(Color::Diffuse(rawBaseColor.rgb), rawBaseColor.a);\n\tfloat4 normalColor;\n"
-				"\tMESH_TV_SAMPLE_BIAS(normalColor, TexNormalSampler, SampNormalSampler, uv);\n",
-				detail::kRelief, "relief", note) &&
-			detail::InsertAfter(t,
-				"baseColor.xyz = Color::SkyrimGammaToLinear(GetFacegenRGBTintBaseColor(Color::LinearToSkyrimGamma(baseColor.xyz), uv));\n"
-				"\t}\n#\tendif  // FACEGEN\n",
-				detail::kColour, "colour", note);
+		// the relief: where the normal map was read, before it is used; the colour: after the skin's tint. Several versions' anchors
+		// (0.9.16): Community Shaders 1, its Lite build (normalColor read in one line), 2.0.6 and Bottled Shaders 2.0.14
+		bool ok = detail::InsertAfter(t, "cbuffer AlphaTestRefBuffer : register(b11)\n{\n\tfloat AlphaTestRefRS : packoffset(c0);\n}\n",
+		                              detail::kInclude, "include", note) &&
+		          detail::InsertAt(t,
+		              { { "baseColor = float4(Color::Diffuse(rawBaseColor.rgb), rawBaseColor.a);\n\tfloat4 normalColor;\n"
+		                  "\tMESH_TV_SAMPLE_BIAS(normalColor, TexNormalSampler, SampNormalSampler, uv);\n", false },
+		                  { "\tnormal = normalColor;\n", true } },
+		              detail::kRelief, "relief", note);
+		if (ok) {
+			std::string none;
+			ok = detail::InsertAt(t,
+			         { { "baseColor.xyz = Color::SkyrimGammaToLinear(GetFacegenRGBTintBaseColor(Color::LinearToSkyrimGamma(baseColor.xyz), uv));\n"
+			             "\t}\n#\tendif  // FACEGEN\n", false } },
+			         detail::kColour, "colour", none) ||
+			     detail::InsertAt(t,
+			         { { "#\telif defined(FACEGEN_RGB_TINT) && !defined(ENABLE_LL)\n\tbaseColor.xyz = GetFacegenRGBTintBaseColor(baseColor.xyz, uv);\n"
+			             "#\tendif  // FACEGEN\n", false } },
+			         detail::kColour2, "colour", note);
+		}
 		if (!ok) {
 			r.note = note;
 			return r;

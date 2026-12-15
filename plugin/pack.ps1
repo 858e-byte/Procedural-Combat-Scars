@@ -1,7 +1,7 @@
 # Procedural Combat Scars - builds the test zip in plugin\dist (install it with Vortex)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$ver = '0.9.15'
+$ver = '0.9.16'
 $stage = "$root\dist\stage"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force "$stage\SKSE\Plugins", "$stage\Shaders\PCS", "$stage\Source\extern" | Out-Null
