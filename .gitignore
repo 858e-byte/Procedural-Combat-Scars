@@ -1,0 +1,19 @@
+# Procedural Combat Scars - what stays on this machine
+
+# build output and caches (the xmake cache holds local paths)
+plugin/build/
+plugin/.xmake/
+plugin/dist/
+*.dll
+*.pdb
+*.obj
+*.exe
+
+# working folder: backups of every version, test renders, logs (gigabytes)
+plugin/work/
+
+# textures by other authors, studied only: never published
+etude/images/
+
+# out-of-game previews: some show textures of installed mods (beasts), kept here
+apercu/
