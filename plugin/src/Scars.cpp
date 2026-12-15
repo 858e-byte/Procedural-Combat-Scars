@@ -457,7 +457,7 @@ namespace PCS::Scars
 		std::unordered_map<RE::FormID, Body> g_others;
 		Body*                                g_me = &g_player;
 		std::size_t                          MostPlayer() { return static_cast<std::size_t>(std::clamp(Settings::Get().most, 16, static_cast<int>(Bake::kMost))); }
-		constexpr std::size_t                kMostOther = 16, kMostOthers = 48;
+		constexpr std::size_t                kMostOther = 16, kMostOthers = 48, kMostFollower = 48;  // 0.9.15: a follower is seen all along
 
 		struct Scope
 		{
@@ -656,8 +656,29 @@ namespace PCS::Scars
 		// one is worth less (0.9.0: 70 blows on the player were lost so)
 		bool Room(const Skin::Mark& a_new)
 		{
-			if (g_me->marks.size() < (g_me->id ? kMostOther : MostPlayer()))
+			const bool other = g_me->id != 0;
+			if (g_me->marks.size() < (!other ? MostPlayer() : Group() == 1 ? kMostFollower : kMostOther))
 				return true;
+			// 0.9.15: someone else, full: a new wound always gets in (0.9.14's test: a follower with 16 marks, every one of 63 blows
+			// refused, "the scars there matter more", and none of the 16 seen: under her armour, or inside her mouth, a skin no longer
+			// read as one). First a mark shown on no skin at all, then the oldest; never one kept by choice
+			if (other) {
+				std::set<std::uint32_t> shown;
+				for (auto& [g, k] : g_me->kept)
+					for (auto& pl : k.placed)
+						shown.insert(pl.first);
+				auto pick = g_me->marks.end();
+				for (int pass = 0; pass < 2 && pick == g_me->marks.end(); ++pass)
+					for (auto it = g_me->marks.begin(); it != g_me->marks.end(); ++it)
+						if (it->fate != Rules::kKeep && (pass == 1 || !shown.contains(it->id)) && (pick == g_me->marks.end() || it->age > pick->age))
+							pick = it;
+				if (pick != g_me->marks.end()) {
+					if (Settings::Get().debugLog)
+						logger::info("  full: mark {} gives its room ({})", pick->id, shown.contains(pick->id) ? "the oldest" : "shown nowhere");
+					g_me->marks.erase(pick);
+					return true;
+				}
+			}
 			const int  p = Settings::Get().permanent;
 			auto       oldest = g_me->marks.end();
 			for (auto it = g_me->marks.begin(); it != g_me->marks.end(); ++it)
