@@ -4,7 +4,7 @@ Mod Skyrim SE (SKSE, **sans ESP**) : les coups et les sorts laissent des plaies 
 
 *English: an SKSE plugin for Skyrim SE (no ESP). Blows and spells leave wounds on the skin of the player, followers, NPCs and beasts, where they struck. Wounds go from open to scab to pink to pale scar over the game's days, and can be treated (potions, linen wraps, balms such as honey). Everything is painted by the plugin into textures made in game and drawn through Community Shaders. Optional gore, up to extreme. Documentation is in French.*
 
-**Version : 0.9.19** (16/12/2026). Zip de test : `plugin/dist/ProceduralCombatScars_0.9.19.zip` (local) · liste d'essais : [`plugin/LISEZMOI_TEST.md`](plugin/LISEZMOI_TEST.md)
+**Version : 0.9.20** (16/12/2026). Zip de test : `plugin/dist/ProceduralCombatScars_0.9.20.zip` (local) · liste d'essais : [`plugin/LISEZMOI_TEST.md`](plugin/LISEZMOI_TEST.md)
 
 ## Ce qu'il fait
 - **Où le coup a touché**, sur la peau nue ; une armure l'arrête, un coup lourd laisse un bleu dessous. Dans le sens du coup.

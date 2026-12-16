@@ -426,6 +426,8 @@ namespace PCS::Scars
 			std::unordered_map<std::uint32_t, std::uint64_t>    known;   // a mark's id -> what it was when placed (or found not to be here)
 			bool                                                seen = false;
 			bool                                                head = false, moves = false;  // 0.9.18: as last seen, for gone
+			std::string                                         name;                         // 0.9.20: and its name, its vertices' count
+			std::uint32_t                                       verts = 0;
 			// painted: the textures, the mesh on the graphics card, and what they show (0: nothing yet)
 			std::shared_ptr<Bake::Target>                       skin;
 			std::shared_ptr<Bake::Geometry>                     loaded;
@@ -2157,6 +2159,42 @@ namespace PCS::Scars
 					if (Settings::Get().debugLog)
 						slow += std::format(" '{}' came back;", s.geom->name.c_str());
 				}
+			// 0.9.20: a new geometry while the old one is still there, or one of the same name and vertex count (log of 15/12, 23:41:
+			// Procedural Armor Destruction makes its "PAD own body" again at each blow, 30 ms each to place and paint 96 marks anew):
+			// its painting is the same, for the same texture space
+			const std::uint32_t verts = parts ? static_cast<const RE::NiSkinPartition*>(parts)->vertexCount : 0u;
+			if (!k.mesh && !moves && print) {
+				const Kept* like = nullptr;
+				const char* how = "";
+				const auto  same = [&](const Kept& o, bool a_byName) {
+					return o.mesh && o.skin && !o.moves && o.head == s.head && (a_byName ? (verts && o.verts == verts && o.name == s.geom->name.c_str()) : o.print == print);
+				};
+				for (int pass = 0; pass < 2 && !like; ++pass) {
+					for (auto& [g2, k2] : g_me->kept)
+						if (g2 != s.geom.get() && &k2 != &k && same(k2, pass == 1)) {
+							like = &k2;
+							how = pass ? "as its namesake" : "as one still there";
+							break;
+						}
+					if (!like && pass == 1)
+						for (auto& [key, was] : g_me->gone)
+							if (same(was.first, true)) {
+								like = &was.first;
+								how = "as its namesake gone";
+								break;
+							}
+				}
+				if (like) {
+					k = *like;
+					k.seen = true;
+					k.parts = parts;
+					k.print = print;
+					if (Settings::Get().debugLog)
+						slow += std::format(" '{}' painted {};", s.geom->name.c_str(), how);
+				}
+			}
+			k.name = s.geom->name.c_str();
+			k.verts = verts;
 			// 0.9.18: a new partition of the same vertices: the same skin
 			if (k.mesh && !moves && print && k.print == print && k.parts != parts)
 				k.parts = parts;
