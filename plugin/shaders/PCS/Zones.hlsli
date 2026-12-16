@@ -108,12 +108,12 @@ float PCS_Zone(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N
 	[branch] if (cs > 0.0)
 		cell = PCS_Cells((mp + 0.35 * (fine - 0.5)) * cs + S.y);
 	float vein = 0.0, soft = 0.0;
-	[branch] if (kind == 12 || kind == 14 || kind == 15)
+	[branch] if (kind == 12 || kind == 14 || kind == 15 || kind == 16)
 	{
 		float3 q;
 		float  width;
 		{
-			const float f = kind == 14 ? (R > 10.0 ? 0.20 : 0.42) : kind == 15 ? 0.50 : 0.36;
+			const float f = kind == 14 ? (R > 10.0 ? 0.20 : 0.42) : kind == 15 ? 0.50 : kind == 16 ? 0.44 : 0.36;
 			const float3 bent = float3(big, PCS_Cloud(mp * f1 * 1.4 + 61.0), PCS_Cloud(mp * f1 * 1.4 + 97.0)) - 0.5;
 			q = mp * f * float3(1.0, 1.0, 0.62) + 1.5 * bent + 0.16 * (mid - 0.5) + S.y;
 			width = kind == 15 ? 0.075 : 0.055;
@@ -151,14 +151,19 @@ float PCS_Zone(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N
 		{
 			// lava: it sticks and goes on burning. A thick crust in plates, sharp-edged, each plate its own shade; between them cracks that
 			// glow orange for days, then dark red, then brown; around it a narrow seared rim, few blisters
-			const float plate = 0.45 + 0.55 * frac(cell.z * 7.31), hot = saturate(1.0 - a * 2.2);
-			const float rim = smoothstep(0.52, 0.66, t) * (1.0 - burnt);
+			// 0.9.22: embers the first hour only (they glowed for days: a lamp, not a burn); then the cracks are raw flesh, dark red. Between
+			// the char and the redness a pale waxy band (the skin that will die); ash, lighter, at the plates' edges
+			const float plate = 0.45 + 0.55 * frac(cell.z * 7.31), hot = saturate(1.0 - a * 25.0);
+			const float rim = smoothstep(0.52, 0.66, t) * (1.0 - burnt), coag = smoothstep(0.60, 0.69, t) * (1.0 - burnt);
+			const float seam = smoothstep(0.16, 0.03, cell.y - cell.x) * burnt * (1.0 - crack);
 			PCS_Tint(kRed, red * (1.0 - burnt) * (0.80 * a0 + 0.45 * a1));
 			PCS_Paint(lerp(float3(0.30, 0.060, 0.040), float3(0.20, 0.080, 0.050), smoothstep(0.62, 0.72, t)), 0.88 * rim * a0);
 			const float3 rock = lerp(float3(0.032, 0.028, 0.027), float3(0.16, 0.145, 0.135), plate * smoothstep(0.25, 0.75, fine));
 			PCS_Paint(rock, 0.98 * burnt * a0);
+			PCS_Paint(lerp(float3(0.72, 0.66, 0.57), float3(0.60, 0.52, 0.44), fine), 0.62 * coag * a0);
+			PCS_Paint(lerp(float3(0.27, 0.25, 0.24), float3(0.42, 0.39, 0.36), fine), 0.50 * seam * smoothstep(0.35, 0.65, mid) * a0);
 			PCS_Paint(lerp(float3(0.085, 0.050, 0.040), float3(0.20, 0.110, 0.080), plate), 0.96 * burnt * a1);   // the crust dries, darker brown
-			PCS_Paint(lerp(float3(0.40, 0.050, 0.025), float3(1.00, 0.48, 0.07), hot), 0.96 * crack * (a0 + 0.55 * a1));
+			PCS_Paint(lerp(lerp(float3(0.30, 0.040, 0.034), float3(0.21, 0.060, 0.040), a1), float3(1.00, 0.48, 0.07), hot), 0.96 * crack * (a0 + 0.55 * a1));
 			PCS_Paint(float3(0.33, 0.150, 0.100), 0.70 * rim * a1);
 			h += (0.15 + 0.06 * plate) * burnt * (a0 + a1) - 0.24 * crack * (a0 + a1) + 0.03 * rim * a0;
 			PCS_Gloss -= 0.25 * burnt * (1.0 - crack) * (a0 + a1);   // dull rock; the cracks shine
@@ -390,6 +395,11 @@ float PCS_Zone(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N
 		PCS_Tint(float3(0.62, 0.58, 0.74), 0.70 * smoke * k);
 		PCS_Tint(float3(0.24, 0.20, 0.32), max(0.90 * blot, 0.80 * thread) * k);
 		PCS_Paint(float3(0.055, 0.040, 0.086), 0.75 * blot * smoothstep(0.45, 0.62, mid) * a0);
+		// 0.9.22: blood in small points around it; healing, yellow and green at the edge, as a bruise
+		const float3 pd = PCS_Cells(mp * 2.6 + 13.0 + S.y);
+		const float  dot_ = smoothstep(0.24, 0.09, pd.x) * step(0.55, pd.z) * smoke * (1.0 - blot), halo = smoothstep(1.7, 0.9, e) * smoothstep(0.35, 0.95, e) * in_;
+		PCS_Paint(float3(0.22, 0.05, 0.15), 0.70 * dot_ * (a0 + 0.6 * a1));
+		PCS_Tint(float3(0.95, 0.93, 0.66), 0.55 * halo * a1 + 0.35 * smoke * a2);
 		h += 0.05 * thread * a0 - 0.03 * blot * (a2 + a3);
 		PCS_Gloss += 0.3 * blot * a0;
 	}
@@ -408,8 +418,17 @@ float PCS_Zone(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N
 		PCS_Tint(float3(0.98, 0.84, 0.86), 0.5 * p * a2);
 		PCS_Tint(float3(1.07, 1.06, 1.06), p * a3);
 		PCS_Tint(float3(0.74, 0.70, 0.70), (0.40 * rim + 0.45 * smoothstep(0.30, 0.05, dry) * p) * (a2 + 0.75 * a3));
-		h += (-0.10 * crack - 0.05 * p) * (a0 + a1) + (0.06 * dry - 0.05) * p * (a2 + a3);
-		PCS_Gloss -= 0.15 * p;
+		// 0.9.22: the veins around it blackened, the dead skin at its edge coming away, pale and lifted; ulcers with a yellow floor
+		const float spread = vein * smoothstep(0.08, 0.40, s) * (1.0 - p) * open_;
+		PCS_Tint(float3(0.42, 0.40, 0.46), 0.85 * spread * (a0 + 0.7 * a1));
+		const float slough = exp(-pow((s - 0.66) / 0.05, 2.0)) * smoothstep(0.35, 0.65, fine) * open_;
+		PCS_Paint(float3(0.66, 0.62, 0.56), 0.55 * slough * (a0 + a1));
+		const float3 u = PCS_Cells(mp * 0.7 + 31.0 + S.y);
+		const float  ulcer = smoothstep(0.32, 0.16, u.x) * step(0.80, u.z) * p, lip = exp(-pow((u.x - 0.33) / 0.05, 2.0)) * step(0.80, u.z) * p;
+		PCS_Paint(lerp(float3(0.30, 0.24, 0.12), float3(0.24, 0.075, 0.060), smoothstep(0.10, 0.26, u.x)), 0.75 * ulcer * (a0 + 0.6 * a1));
+		PCS_Paint(float3(0.30, 0.070, 0.070), 0.55 * lip * (a0 + 0.6 * a1));
+		h += (-0.10 * crack - 0.05 * p + 0.04 * slough - 0.06 * ulcer) * (a0 + a1) + (0.06 * dry - 0.05) * p * (a2 + a3);
+		PCS_Gloss += -0.15 * p + 0.10 * ulcer * a0;
 	}
 	// ---- arcane: a figure traced on the skin
 	else if (kind == 17)
@@ -430,6 +449,15 @@ float PCS_Zone(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N
 		PCS_Tint(float3(1.00, 0.70, 0.78), 0.55 * glow * (a0 + 0.5 * a1));                       // the skin sore around it
 		PCS_Tint(float3(0.82, 0.62, 1.00), 0.45 * glow * a0);                                     // the violet under it, fading
 		PCS_Paint(float3(0.56, 0.26, 0.52), 0.55 * line_ * a0);
+		// 0.9.22: seared in its middle, small blisters along it, violet specks of blood in the glow
+		const float  core = smoothstep(w * 0.55, w * 0.12, l) * in_ * worn;
+		const float3 bc = PCS_Cells(mp * 2.2 + 7.0 + S.y), sc = PCS_Cells(mp * 3.4 + 19.0 + S.y);
+		const float  bead = smoothstep(0.30, 0.12, bc.x) * step(0.55, bc.z) * smoothstep(w * 3.0, w, l) * in_ * worn, speck = smoothstep(0.20, 0.07, sc.x) * step(0.60, sc.z) * glow;
+		PCS_Paint(float3(0.17, 0.050, 0.10), 0.60 * core * a0);
+		PCS_Paint(float3(0.86, 0.72, 0.82), 0.55 * bead * a0);
+		PCS_Paint(float3(0.42, 0.12, 0.36), 0.60 * speck * (a0 + 0.5 * a1));
+		h += 0.05 * bead * a0;
+		PCS_Gloss += 0.30 * bead * a0;
 		PCS_Paint(float3(0.36, 0.17, 0.26), 0.75 * line_ * a1);
 		PCS_Tint(float3(0.94, 0.70, 0.84), 0.70 * line_ * a2);
 		PCS_Tint(float3(1.16, 1.12, 1.16), 0.55 * line_ * a3);
@@ -444,6 +472,10 @@ float PCS_Zone(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N
 		PCS_Tint(float3(0.66, 0.74, 1.04), (0.45 * smoothstep(0.2, 0.6, s) + 0.40 * halo) * a0);
 		PCS_Tint(float3(0.74, 0.78, 0.98), 0.30 * smoothstep(0.2, 0.6, s) * a1);
 		PCS_Paint(float3(0.86, 0.91, 1.0), 0.92 * star * a0);
+		// 0.9.22: each point a small burn: its middle seared, a red ring around
+		const float ringS = exp(-pow((q - 1.30) / 0.35, 2.0)) * in_;
+		PCS_Tint(float3(0.92, 0.55, 0.58), 0.60 * ringS * (a0 + 0.5 * a1));
+		PCS_Paint(float3(0.24, 0.21, 0.32), 0.75 * smoothstep(0.42, 0.18, q) * in_ * (a0 + 0.6 * a1));
 		PCS_Paint(float3(0.60, 0.68, 0.92), 0.45 * join * a0);
 		PCS_Paint(float3(0.36, 0.38, 0.50), 0.80 * star * a1);
 		PCS_Tint(float3(1.04, 1.06, 1.20), 0.70 * star * a2);
@@ -466,6 +498,14 @@ float PCS_Zone(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N
 		const float band = exp(-pow((uv.y - bend) / (0.8 + 0.9 * taper), 2.0)) * in_;
 		PCS_Tint(float3(0.80, 0.50, 0.66), 0.65 * band * (a0 + 0.7 * a1));
 		PCS_Paint(float3(0.33, 0.09, 0.20), 0.85 * ring * a0);
+		// 0.9.22: blood in points inside each cup; small cuts of the rim's teeth around it; healing, the bruise yellows
+		const float2 lp = float2(uv.x - at * gap, uv.y - bend - row * (0.55 + 0.75 * taper));
+		const float3 tp = PCS_Cells(mp * 3.0 + 29.0 + S.y);
+		const float  pet = smoothstep(0.24, 0.08, tp.x) * step(0.45, tp.z) * smoothstep(size * 1.15, size * 0.55, q) * in_;
+		const float  teeth = pow(abs(cos(atan2(lp.y, lp.x) * 9.0 + 3.0 * fine)), 10.0) * exp(-pow((q - size - 0.05) / 0.045, 2.0)) * in_;
+		PCS_Paint(float3(0.42, 0.040, 0.10), 0.80 * pet * (a0 + 0.7 * a1));
+		PCS_Paint(lerp(float3(0.30, 0.030, 0.040), float3(0.36, 0.17, 0.13), a1), 0.75 * teeth * (a0 + a1));
+		PCS_Tint(float3(0.95, 0.92, 0.70), 0.40 * band * a2);
 		PCS_Tint(float3(0.66, 0.40, 0.58), 0.75 * cup * (a0 + 0.6 * a1));
 		PCS_Paint(float3(0.28, 0.13, 0.14), 0.80 * ring * a1);
 		PCS_Tint(float3(0.98, 0.66, 0.70), (0.80 * ring + 0.35 * cup) * a2);
