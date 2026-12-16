@@ -2,10 +2,10 @@
 -- Copyright (C) 2026 nozarashi001
 -- Licensed under the GNU General Public License, version 3 or (at your option) any later version.
 --
--- Build: build.cmd (portable xmake, caches under ..\..\toolchain, nothing on C:).
+-- Build: build.cmd (portable xmake, caches in the toolchain folder: PAD_TOOLCHAIN, else ../../toolchain; nothing on C:).
 set_xmakever("3.0.0")
 set_config("skyrim_vr", false)
-includes(path.join(os.getenv("PAD_TOOLCHAIN") or "../../toolchain", "src/commonlibsse-ng"))
+includes(path.join(os.getenv("PAD_TOOLCHAIN") or path.join(os.scriptdir(), "../../toolchain"), "src/commonlibsse-ng"))
 
 set_project("ProceduralCombatScars")
 set_version("0.9.22")
