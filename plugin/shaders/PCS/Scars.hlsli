@@ -40,6 +40,12 @@ void PCS_Relief(float3 mp, float2 uv, inout float4 baseColor, inout float4 norma
 		else {
 			if (PCS_Tint.r > 0.8 && PCS_Tint.g < 0.2)  // the gap of a split ear
 				discard;
+#		if defined(DO_ALPHA_TEST)
+			// 0.9.18: a coat of fur shells (alpha-tested strands; an opaque body's texels are whole) opens along the cut, by the game's own
+			// alpha test: the wound under it shows (15/12: a bear's, a sabre cat's wounds only a dark line under the fur)
+			if (baseColor.a < 0.99)
+				baseColor.a *= 1.0 - 0.9 * smoothstep(0.25, 0.75, PCS_Tint.a);
+#		endif
 			PCS_On = true;
 			PCS_Over = PCSOver.SampleGrad(SampColorSampler, uv, tx * PCS_SHARP, ty * PCS_SHARP);
 			// the skin's grain: its texture here, against the same four mips coarser (a sixteenth as fine)

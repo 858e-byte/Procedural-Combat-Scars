@@ -361,7 +361,8 @@ float PCS_Field(float3 mp, float a_px, float3 a_nrm)
 		}
 		PCS_Paint(lerp(float3(0.34, 0.052, 0.042), float3(0.22, 0.026, 0.024), smoothstep(0.35, 0.65, grain)), core * a0);
 		const float deep = core * smoothstep(w * 0.80, w * (open_ ? 0.25 : 0.0), av);
-		PCS_Paint(float3(0.055, 0.008, 0.010), (open_ ? 0.95 : 0.6) * deep * a0);
+		// 0.9.18: the bottom of the cut a dark, wet red, not black (15/12: "black things in the wounds", bluish under the game's light)
+		PCS_Paint(lerp(float3(0.27, 0.040, 0.034), float3(0.19, 0.027, 0.024), grain), (open_ ? 0.88 : 0.55) * deep * a0);
 		if (open_)
 			PCS_Paint(float3(0.56, 0.27, 0.22), 0.45 * core * exp(-pow((av - w * 0.93) / (0.06 + 0.6 * aa), 2.0)) * a0);
 #	if defined(PCS_SKIN)

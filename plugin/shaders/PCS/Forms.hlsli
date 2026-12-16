@@ -105,7 +105,7 @@ float PCS_Forms(float3 mp, float a_px, float4 P, float4 A, float4 N, float4 S)
 			} else {
 				PCS_Paint(PCS_C(235, 113, 89) * (1.0 + grain * 0.6), rim * 0.81 * k);
 				PCS_Paint(PCS_C(112, 8, 17) * (1.0 + grain), core * k);
-				PCS_Paint(PCS_C(43, 3, 12) * (1.0 + grain), core * saturate(1.15 - q) * k);
+				PCS_Paint(PCS_C(88, 11, 15) * (1.0 + grain), core * saturate(1.15 - q) * k);  // 0.9.18: was (43, 3, 12), black in the game
 				hs = 0.31 * rim - core * (0.72 - 0.47 * q + grain * 0.32);
 				if (flesh) {
 					PCS_Paint(PCS_C(196, 52, 48) * (1.0 + grain), core * saturate(0.4 + vein * 0.35 + grain) * (matter == 3 ? 0.36 : 1.0) * k);

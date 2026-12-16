@@ -38,6 +38,25 @@ namespace PCS::Hits
 			std::uint32_t made = 0;  // the wound it opened; 0: none
 			Clock::time_point when{};
 		};
+
+		// 0.9.18: the health each one struck had after its last blow (main thread). A few seconds at most: a troll mends, a potion heals
+		struct Seen
+		{
+			float             health = 0;
+			Clock::time_point when{};
+		};
+		std::unordered_map<RE::FormID, Seen> g_seen;
+		float HealthLost(RE::FormID a_who, float a_now)
+		{
+			const auto t = Clock::now();
+			float      lost = 0.0f;
+			if (const auto it = g_seen.find(a_who); it != g_seen.end() && t - it->second.when < std::chrono::seconds(4) && std::isfinite(a_now))
+				lost = (std::max)(0.0f, it->second.health - a_now);
+			if (g_seen.size() > 256)
+				g_seen.clear();
+			g_seen[a_who] = { a_now, t };
+			return lost;
+		}
 		struct Waiting
 		{
 			Scars::Spell      s;
@@ -249,7 +268,21 @@ namespace PCS::Hits
 			// the game keeps no hit data for the player most of the time: Core Impact Framework's figure, else the weapon's own
 			float       points = a_t.damage;
 			const char* said = "CIF";
-			if (!(std::isfinite(points) && points > 0.0f) && hit) {
+			// 0.9.18: on others, Core Impact Framework's figure is far under what the blow took (log of 15/12, 21:57: a snow bear lost 27
+			// points, CIF said 5.0; a troll 50, CIF 9.8; a bandit chief 40 to 60, CIF 2 to 5): their wounds were all light and pale. The
+			// most of it, the game's own hit data (when it is this very blow's) and the health it really lost since its last blow
+			if (other) {
+				if (hit && hit->target.get().get() == player && (!attacker || hit->aggressor.get().get() == attacker) && std::isfinite(hit->totalDamage) &&
+					hit->totalDamage > (std::isfinite(points) ? points : 0.0f)) {
+					points = hit->totalDamage;
+					said = "the game";
+				}
+				const float lost = HealthLost(a_t.victim, now);
+				if (lost > (std::isfinite(points) ? points : 0.0f)) {
+					points = lost;
+					said = "its health";
+				}
+			} else if (!(std::isfinite(points) && points > 0.0f) && hit) {
 				points = hit->totalDamage;
 				said = "the game";
 			}

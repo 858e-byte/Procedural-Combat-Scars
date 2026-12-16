@@ -425,6 +425,7 @@ namespace PCS::Scars
 			std::vector<std::pair<std::uint32_t, Skin::Placed>> placed;  // a mark's id -> its place
 			std::unordered_map<std::uint32_t, std::uint64_t>    known;   // a mark's id -> what it was when placed (or found not to be here)
 			bool                                                seen = false;
+			bool                                                head = false, moves = false;  // 0.9.18: as last seen, for gone
 			// painted: the textures, the mesh on the graphics card, and what they show (0: nothing yet)
 			std::shared_ptr<Bake::Target>                       skin;
 			std::shared_ptr<Bake::Geometry>                     loaded;
@@ -446,6 +447,9 @@ namespace PCS::Scars
 			RE::FormID                                      id = 0;  // 0: the player
 			std::vector<Skin::Mark>                         marks;
 			std::unordered_map<const RE::BSGeometry*, Kept> kept;
+			// 0.9.18: a skin that went and came back the same (log of 15/12, 22:10 to 22:14: with 96 marks, one skin of the player's
+			// placed and painted again in full every 1 to 3 s, 30 to 50 ms each: the drops felt in game). By its vertices
+			std::unordered_map<std::uint64_t, std::pair<Kept, std::chrono::steady_clock::time_point>> gone;
 			std::shared_ptr<const Skin::Mesh>               bare;  // the body as it was last seen bare
 			std::shared_ptr<Render::Snapshot>               drawn;
 			using Time = std::chrono::steady_clock::time_point;
@@ -2101,6 +2105,7 @@ namespace PCS::Scars
 	{
 		g_me->marks.clear();
 		g_me->kept.clear();
+		g_me->gone.clear();
 		g_me->drawn.reset();
 		Publish();
 		ShowView();
@@ -2129,6 +2134,7 @@ namespace PCS::Scars
 		float                                                    share = 0;
 		std::unordered_map<std::uint64_t, const Kept*>           twins;   // the same vertices: worked out once
 		const auto skins = Skins();
+		std::string slow;  // 0.9.18: for a slow pass, which skins and why
 		for (auto& s : skins) {
 			auto& k = g_me->kept[s.geom.get()];
 			k.seen = true;
@@ -2140,12 +2146,30 @@ namespace PCS::Scars
 			const bool  moves = netimmerse_cast<RE::BSDynamicTriShape*>(s.geom.get()) != nullptr;  // followed every second, without a word
 			const void* parts = PartsOf(s.geom.get());
 			const auto  print = Print(s.geom.get());
+			const auto  goneKey = print ^ (s.head ? 0x9E3779B97F4A7C15ull : 0ull);
+			// 0.9.18: the same skin as one that went a moment ago (the same vertices): all it had, nothing worked out again
+			if (!k.mesh && !moves && print)
+				if (const auto it = g_me->gone.find(goneKey); it != g_me->gone.end()) {
+					k = std::move(it->second.first);
+					k.seen = true;
+					k.parts = parts;
+					g_me->gone.erase(it);
+					if (Settings::Get().debugLog)
+						slow += std::format(" '{}' came back;", s.geom->name.c_str());
+				}
+			// 0.9.18: a new partition of the same vertices: the same skin
+			if (k.mesh && !moves && print && k.print == print && k.parts != parts)
+				k.parts = parts;
+			k.head = s.head;
+			k.moves = moves;
 			const bool  first = !k.mesh;
 			const auto  clock = std::chrono::steady_clock::now();
 			const bool  reread = moves && (first || k.marks != MarksPrint(s.head) || clock - k.read > std::chrono::seconds(30));
 			const bool  fresh = first || k.parts != parts || k.print != print || reread;
 			if (fresh)
 				k.read = clock;
+			if (fresh && !moves && Settings::Get().debugLog)
+				slow += std::format(" '{}' {};", s.geom->name.c_str(), first ? "new" : k.print != print ? "changed shape" : "new parts");
 			const auto  twinKey = print ^ (s.head ? 0x9E3779B97F4A7C15ull : 0ull);
 			const auto  twin = moves || !print ? twins.end() : twins.find(twinKey);
 			if (fresh && twin != twins.end()) {
@@ -2314,14 +2338,31 @@ namespace PCS::Scars
 			snap->map[s.geom.get()] = { k.skin, false };
 			snap->keep.push_back(s.geom);
 		}
-		std::erase_if(g_me->kept, [](const auto& p) { return !p.second.seen; });
+		{
+			const auto t = std::chrono::steady_clock::now();
+			std::erase_if(g_me->gone, [&](const auto& p) { return t - p.second.second > std::chrono::seconds(120); });
+			for (auto it = g_me->kept.begin(); it != g_me->kept.end();) {
+				if (it->second.seen) {
+					++it;
+					continue;
+				}
+				// kept a while: a skin that is put on again, or rebuilt by another mod, comes back with its paint
+				auto& k = it->second;
+				if (k.mesh && k.print && k.skin && g_me->gone.size() < 12 && !k.moves)
+					g_me->gone.insert_or_assign(k.print ^ (k.head ? 0x9E3779B97F4A7C15ull : 0ull), std::pair{ std::move(k), t });
+				it = g_me->kept.erase(it);
+			}
+		}
 		if (placedAgain)
 			Retie(skins);
 		g_me->drawn = std::move(snap);
 		Publish();
 		ShowView();
-		if ((placedAgain || paintedNow) && Settings::Get().debugLog)
-			logger::info("{} scar(s) placed again on {} of {} skin(s), {} changed shape, {} painted ({:.0f}%), in {:.1f} ms", g_me->marks.size(), placedAgain, skins.size(), changed, paintedNow, 100.0f * share / static_cast<float>((std::max)(paintedNow, 1)), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+		if ((placedAgain || paintedNow) && Settings::Get().debugLog) {
+			const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+			logger::info("{} scar(s) placed again on {} of {} skin(s), {} changed shape, {} painted ({:.0f}%), in {:.1f} ms{}{}", g_me->marks.size(), placedAgain, skins.size(), changed, paintedNow, 100.0f * share / static_cast<float>((std::max)(paintedNow, 1)), ms,
+				ms > 20.0 ? ":" : "", ms > 20.0 ? slow : "");
+		}
 	}
 
 	bool BeastWithSkin(RE::Actor* a_actor)
@@ -2385,8 +2426,10 @@ namespace PCS::Scars
 			if (!there || !player || actor->GetPosition().GetDistance(player->GetPosition()) > 3000.0f) {  // too far to see a scar
 				changed = changed || b.drawn;
 				b.drawn.reset();
-				if (!there)
+				if (!there) {
 					b.kept.clear();
+					b.gone.clear();
+				}
 			} else if (!b.drawn || (i + turn) % (std::max)(1, size / 2) == 0)
 				due.push_back(it->first);
 			++i;
