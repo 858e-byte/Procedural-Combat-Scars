@@ -100,6 +100,12 @@ float PCS_Torn(float3 mp, float a_px, float4 P, float4 A, float4 N, float4 S)
 	// ---- crust: dark at the rim, red grain in the middle
 	PCS_Paint(lerp(float3(0.23, 0.050, 0.040), float3(0.14, 0.058, 0.042), smoothstep(0.30, 0.62, mid + 0.35 * (1.0 - depth))), in_ * a1);
 	PCS_Paint(float3(0.14, 0.055, 0.042), (0.80 * edge + 0.55 * strip) * a1);
+	{  // 0.9.19: a crust is granular, flecked darker, its rim thinner and lighter (16/12: one flat brown)
+		const float gran = PCS_Noise(mp * 7.5 + S.y + 21.0), rimC = smoothstep(0.35, 0.0, depth) * in_;
+		PCS_Paint(float3(0.05, 0.018, 0.014), 0.50 * smoothstep(0.64, 0.82, gran) * in_ * a1);
+		PCS_Paint(float3(0.36, 0.17, 0.12), 0.45 * rimC * (0.5 + 0.5 * gran) * a1);
+		PCS_Paint(float3(0.30, 0.12, 0.08), 0.35 * smoothstep(0.30, 0.0, gran) * in_ * a1);   // lighter grains
+	}
 	// ---- pink, then pale: thin, shiny, sunk, its border drawn in folds
 	const float folds = pow(abs(sin(atan2(v * L / max(W, 0.2), u) * 9.0 + 5.0 * (mid - 0.5))), 4.0) * exp(-pow((e - 0.12) / 0.38, 2.0)) * lay;
 	const float soft = smoothstep(0.40, -0.50, e) * lay;                                  // healed, it has no sharp border any more

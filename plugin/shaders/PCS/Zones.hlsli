@@ -136,7 +136,12 @@ float PCS_Zone(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N
 		float       burnt = smoothstep(lava ? 0.70 : 1.00, lava ? 0.74 : 1.14, t + (lava ? 0.08 : 0.60) * (fine - 0.5) + (lava ? 0.07 : 0.50) * (mid - 0.5));  // lava: a sharp edge, one piece
 		if (sun || steam)
 			burnt = 0.0;
-		const float bub = cs > 0.0 && !lava ? sqrt(saturate(1.0 - pow(cell.x / (0.16 + 0.22 * cell.z), 2.0))) * step(kind == 5 ? 0.30 : 0.45, cell.z) * smoothstep(0.34, 0.48, t) * (1.0 - burnt) : 0.0;
+		// 0.9.19: blisters in clusters, of many sizes, some burst (16/12: steam's were even beads all over)
+		const float clus = smoothstep(0.38, 0.62, big + 0.35 * (mid - 0.5) + 0.25 * (t - 0.4));
+		const float bsize = 0.10 + 0.34 * cell.z * cell.z;
+		const float bub0 = cs > 0.0 && !lava ? sqrt(saturate(1.0 - pow(cell.x / bsize, 2.0))) * step(kind == 5 ? 0.30 : 0.45, cell.z) * smoothstep(0.34, 0.48, t) * (1.0 - burnt) * clus : 0.0;
+		const float burst = bub0 * step(0.80, frac(cell.z * 13.7));
+		const float bub = bub0 - burst;
 		// between the plates of the crust: some seams glow, in long runs, and fine cracks across the plates (0.9.5: every seam glowed,
 		// round plates in orange rings, a leopard's coat in the game)
 		const float crack = lava ? saturate(smoothstep(0.065, 0.015, cell.y - cell.x) * smoothstep(0.42, 0.62, PCS_Noise(mp * 0.45 + S.y * 3.0)) + 0.75 * PCS_Cracks(uv * 1.7 + 0.5 * (mid - 0.5), a_px)) * burnt : 0.0;
@@ -176,12 +181,40 @@ float PCS_Zone(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N
 			h += (0.08 * lifted - 0.08 * gone_ + 0.05 * burnt - 0.16 * cracks * burnt) * a0 + (0.06 * gone_ - 0.04 * cracks * gone_) * a1;
 			PCS_Gloss += 0.20 * gone_ * a0;   // wet
 		} else {
-			PCS_Tint(cold ? float3(0.66, 0.74, 1.0) : sun ? float3(1.06, 0.74, 0.50) : kRed, red * (0.80 * a0 + 0.50 * a1));
-			PCS_Paint(cold ? float3(0.36, 0.40, 0.58) : sun ? float3(0.70, 0.42, 0.23) : lerp(float3(0.36, 0.070, 0.055), float3(0.60, 0.23, 0.17), smoothstep(0.35, 0.65, fine)), (steam ? 0.35 : 0.78) * raw_ * (0.55 + 0.7 * mid) * a0);
-			PCS_Paint(cold ? float3(0.62, 0.74, 0.86) : float3(0.115, 0.078, 0.070), 0.92 * burnt * a0);
+			// 0.9.19 (16/12: "cold fire a flat sky blue, the sun an even orange"): cold fire burns like frostbite, blanched and waxy in the
+			// middle, blue-violet and mottled around, a red line at its edge; the sun reddens, then the skin peels
+			const float pore = 0.55 + 0.9 * PCS_Noise(mp * 8.0), mott = smoothstep(0.30, 0.70, PCS_Cloud(mp * 0.8 + S.y * 2.0 + 17.0) + 0.3 * (fine - 0.5));
+			if (cold) {
+				PCS_Tint(lerp(float3(0.80, 0.72, 0.92), float3(0.66, 0.62, 0.86), mott), red * pore * (0.80 * a0 + 0.50 * a1));
+				PCS_Tint(float3(0.96, 0.62, 0.66), 0.55 * exp(-pow((t - 0.20) / 0.07, 2.0)) * (a0 + a1));   // the living edge, red
+				PCS_Paint(lerp(float3(0.62, 0.60, 0.66), float3(0.78, 0.76, 0.78), mott), 0.42 * raw_ * (0.5 + 0.6 * mid) * a0);    // blanched, waxy
+				PCS_Paint(lerp(float3(0.30, 0.26, 0.38), float3(0.46, 0.40, 0.52), fine), 0.65 * smoothstep(0.80, 1.20, t + 0.5 * (fine - 0.5) + 0.4 * (mid - 0.5)) * a0);   // soft-edged
+				PCS_Grey += 0.30 * raw_ * a0 * (1.0 - PCS_Grey);
+			} else if (sun) {
+				PCS_Tint(lerp(float3(1.00, 0.62, 0.56), float3(0.94, 0.50, 0.46), mott), red * pore * (0.80 * a0 + 0.50 * a1));
+				PCS_Paint(lerp(float3(0.66, 0.24, 0.19), float3(0.80, 0.40, 0.32), fine), 0.55 * raw_ * (0.55 + 0.7 * mid) * a0);
+				const float peel = raw_ * smoothstep(0.55, 0.75, PCS_Noise(mp * 2.4 + S.y + 3.0));
+				PCS_Paint(float3(0.88, 0.76, 0.66), 0.60 * peel * a1);                                    // flakes of dead skin
+				h += 0.03 * peel * a1;
+			} else {
+				PCS_Tint(kRed, red * (0.80 * a0 + 0.50 * a1));
+				PCS_Paint(lerp(float3(0.36, 0.070, 0.055), float3(0.60, 0.23, 0.17), smoothstep(0.35, 0.65, fine)), (steam ? 0.35 : 0.78) * raw_ * (0.55 + 0.7 * mid) * a0);
+			}
+			if (!cold)
+				PCS_Paint(float3(0.115, 0.078, 0.070), 0.92 * burnt * a0);
 			PCS_Paint(float3(0.87, 0.63, 0.51), 0.45 * smoothstep(0.0, 0.5, bub) * a0);
-			PCS_Paint(cold ? float3(0.30, 0.30, 0.40) : float3(0.335, 0.165, 0.11), raw_ * smoothstep(0.38, 0.55, fine) * a1 * (steam ? 0.4 : 1.0));
+			// 0.9.19: cold fire's dead skin darkens in soft patches, violet-grey with red around; not a blue camouflage
+			if (cold) {
+				const float dead1 = raw_ * smoothstep(0.30, 0.70, fine * 0.6 + mid * 0.6 + 0.3 * (t - 0.5));
+				PCS_Tint(float3(0.92, 0.66, 0.70), 0.45 * raw_ * a1);
+				PCS_Paint(lerp(float3(0.26, 0.20, 0.26), float3(0.40, 0.32, 0.38), fine), 0.60 * dead1 * a1);
+			} else
+				PCS_Paint(float3(0.335, 0.165, 0.11), raw_ * smoothstep(0.38, 0.55, fine) * a1 * (steam ? 0.4 : 1.0));
 		}
+		// a burst blister: the roof torn, raw and wet under it, a pale crumpled rim
+		PCS_Paint(lerp(float3(0.52, 0.13, 0.11), float3(0.70, 0.30, 0.25), fine), 0.85 * smoothstep(0.0, 0.3, burst) * a0);
+		PCS_Paint(float3(0.86, 0.74, 0.64), 0.55 * smoothstep(0.85, 1.0, burst > 0.0 ? 1.0 - burst : 0.0) * a0);
+		h += -0.04 * burst * a0;
 		const float stay = steam ? deep * 0.6 : raw_;
 		PCS_Tint(cold ? float3(0.82, 0.80, 1.02) : float3(1.02, 0.61, 0.59), stay * (0.60 + 0.45 * big) * a2);
 		PCS_Tint(cold ? float3(1.04, 1.12, 1.26) : kPale, 0.78 * stay * smoothstep(0.40, 0.60, mid + 0.3 * (fine - 0.5)) * a3);
@@ -196,18 +229,18 @@ float PCS_Zone(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N
 	{
 		const float red = smoothstep(0.10, 0.45, s), p = smoothstep(0.34, 0.70, s + 0.20 * (fine - 0.5)), dead = smoothstep(0.76, 1.00, s + 0.25 * (mid - 0.5)), pore = 0.55 + 0.9 * PCS_Noise(mp * 8.0);
 		const float rime = smoothstep(0.16, 0.03, abs(2.0 * PCS_Noise(mp * 1.5 + 2.4 * (mid - 0.5)) - 1.0)) + 0.6 * smoothstep(0.12, 0.03, abs(2.0 * PCS_Noise(mp * 3.4 + 2.0 * (fine - 0.5)) - 1.0));
-		const float bub = sqrt(saturate(1.0 - pow(cell.x / (0.20 + 0.22 * cell.z), 2.0))) * step(0.40, cell.z) * p;
+		const float bub = sqrt(saturate(1.0 - pow(cell.x / (0.12 + 0.16 * cell.z * cell.z), 2.0))) * step(0.55, cell.z) * p * smoothstep(0.40, 0.65, big + 0.3 * (mid - 0.5));   // 0.9.19: fewer, smaller, in groups
 		PCS_Tint(float3(0.86, 0.60, 0.70), red * pore * (0.75 * a0 + 0.80 * a1));
 		PCS_Grey += 0.55 * p * a0 * (1.0 - PCS_Grey);
 		// waxy and pale at the rim, then grey, violet, nearly black; where it is worst the dead skin slips off: raw and purple, its edge pale
 		// (photographs looked at: PMC10731172, figure 1)
-		const float slip = s + 0.55 * (big - 0.5) + 0.35 * (mid - 0.5), off_ = smoothstep(1.13, 1.16, slip), lifted = smoothstep(1.06, 1.11, slip) * (1.0 - off_);
+		const float slip = s + 0.55 * (big - 0.5) + 0.35 * (mid - 0.5) + 0.12 * (fine - 0.5), off_ = smoothstep(1.10, 1.20, slip), lifted = smoothstep(1.02, 1.12, slip) * (1.0 - off_) * (0.4 + 0.6 * smoothstep(0.3, 0.7, PCS_Noise(mp * 3.0 + S.y)));   // 0.9.19: no crisp outline
 		PCS_Paint(lerp(float3(0.40, 0.355, 0.41), float3(0.76, 0.715, 0.67), smoothstep(0.40, 0.62, mid + 0.35 * (0.62 - s))), (0.34 + 0.45 * fine) * p * a0);      // waxy, mottled blue and violet
 		PCS_Paint(float3(0.90, 0.93, 0.96), saturate(0.55 * rime) * p * smoothstep(0.42, 0.66, big + 0.4 * (fine - 0.5)) * a0);               // crystals, in places
 		PCS_Paint(lerp(float3(0.105, 0.085, 0.115), float3(0.27, 0.225, 0.275), fine), 0.82 * dead * a0);
-		PCS_Paint(float3(0.74, 0.69, 0.66), 0.75 * lifted * a0);
-		PCS_Paint(lerp(float3(0.22, 0.045, 0.085), float3(0.42, 0.130, 0.175), smoothstep(0.35, 0.65, fine)), 0.92 * off_ * a0);
-		h += (0.07 * lifted - 0.09 * off_) * a0;
+		PCS_Paint(float3(0.74, 0.69, 0.66), 0.50 * lifted * a0);
+		PCS_Paint(lerp(float3(0.20, 0.050, 0.090), float3(0.36, 0.120, 0.160), smoothstep(0.35, 0.65, fine)), 0.80 * off_ * (0.65 + 0.35 * fine) * a0);
+		h += (0.03 * lifted - 0.05 * off_) * a0;
 		PCS_Tint(float3(0.90, 0.48, 0.48), 0.85 * exp(-pow((s - 0.66) / 0.06, 2.0)) * a1);                          // the line between dead and living
 		PCS_Paint(float3(0.25, 0.07, 0.135), 0.92 * smoothstep(0.0, 0.35, bub) * a1);
 		PCS_Paint(float3(0.095, 0.067, 0.095), 0.85 * dead * a1);
@@ -215,7 +248,7 @@ float PCS_Zone(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N
 		PCS_Tint(float3(1.17, 1.20, 1.235), 0.65 * p * a3);
 		PCS_Tint(float3(0.84, 0.74, 0.78), 0.45 * exp(-pow((s - 0.50) / 0.05, 2.0)) * (a2 + a3));
 		h += 0.015 * saturate(rime) * p * a0 + 0.28 * bub * a1 - 0.045 * p * (a2 + a3);
-		PCS_Gloss += 0.10 * p * a0 + 0.25 * bub * a1 + 0.06 * p * (a2 + a3);
+		PCS_Gloss += 0.10 * p * a0 + 0.12 * bub * a1 + 0.06 * p * (a2 + a3);
 	}
 	// ---- lightning: the fern goes in days, the small rounds stay
 	else if (kind == 11)
@@ -315,10 +348,13 @@ float PCS_Zone(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N
 		PCS_Paint(float3(0.275, 0.165, 0.094), p * (0.80 + 0.2 * fine) * a1);
 		PCS_Paint(float3(0.118, 0.078, 0.063), 0.85 * deep * smoothstep(0.42, 0.56, fine) * a1);
 		// corrosion: pits eaten into the skin, some run together, raw at the bottom, their edge yellow and melted
-		const float eat = saturate(0.20 + 1.1 * deep) * (0.22 + 0.42 * cell.z) + 0.10 * (fine - 0.5), hollow = smoothstep(0.05, -0.09, cell.x - eat) * p * step(0.22, cell.z);
-		const float lipe = exp(-pow((cell.x - eat - 0.05) / 0.07, 2.0)) * p * step(0.22, cell.z) * (1.0 - hollow);
+		// 0.9.19: fewer pits, ragged, where it lay thickest (16/12: a sheet of round holes, too even)
+		const float keep_ = step(0.58, cell.z) * smoothstep(0.40, 0.65, mid + 0.4 * deep);
+		const float cx = cell.x + 0.16 * (PCS_Noise(mp * 4.5 + S.y) - 0.5);
+		const float eat = saturate(0.20 + 1.1 * deep) * (0.22 + 0.42 * cell.z) + 0.10 * (fine - 0.5), hollow = smoothstep(0.05, -0.09, cx - eat) * p * keep_;
+		const float lipe = exp(-pow((cx - eat - 0.05) / 0.07, 2.0)) * p * keep_ * (1.0 - hollow);
 		PCS_Paint(lerp(float3(0.30, 0.055, 0.042), float3(0.10, 0.018, 0.016), smoothstep(0.02, 0.22, eat - cell.x)), 0.94 * hollow * a0);
-		PCS_Paint(float3(0.70, 0.56, 0.30), 0.65 * lipe * a0);
+		PCS_Paint(float3(0.58, 0.44, 0.26), 0.40 * lipe * a0);
 		PCS_Paint(float3(0.105, 0.050, 0.036), 0.90 * hollow * a1);
 		PCS_Tint(float3(0.80, 0.56, 0.56), 0.70 * hollow * a2);
 		PCS_Tint(float3(0.80, 0.72, 0.70), 0.60 * hollow * a3);
