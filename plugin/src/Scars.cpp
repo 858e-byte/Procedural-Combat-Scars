@@ -238,6 +238,19 @@ namespace PCS::Scars
 				o_mesh = it->second.mesh;
 				return nullptr;
 			}
+			// 0.9.21: the same piece made again (the log of 16/12: 'PAD own body', a new one at each blow, read whole each time):
+			// as one read already with the same name, counts and vertices
+			if (print)
+				for (auto& [g, r] : g_read)
+					if (r.print == print && r.vertices == parts->vertexCount && r.triangles == triangles && r.mesh.name == a_geom->name.c_str()) {
+						o_mesh = r.mesh;
+						auto kept = r;
+						kept.parts = parts;
+						if (g_read.size() > 96)
+							g_read.clear();
+						g_read[a_geom] = std::move(kept);
+						return nullptr;
+					}
 			if (auto* why = Read(a_geom, o_mesh))
 				return why;
 			if (g_read.size() > 96)
@@ -703,11 +716,23 @@ namespace PCS::Scars
 			return true;
 		}
 
-		float Half(std::uint16_t a_h)
+		float HalfOnce(std::uint16_t a_h)
 		{
 			const std::uint32_t s = (a_h >> 15) & 1, e = (a_h >> 10) & 31, f = a_h & 1023;
 			const float         v = e == 0 ? std::ldexp(static_cast<float>(f), -24) : e == 31 ? 0.0f : std::ldexp(static_cast<float>(f | 1024), static_cast<int>(e) - 25);
 			return s ? -v : v;
+		}
+		// 0.9.21: the 65536 values worked out once (the log of 16/12: posing a body took most of a blow's 6.5 ms, two calls of ldexp
+		// for each weight of each vertex)
+		float Half(std::uint16_t a_h)
+		{
+			static const std::vector<float> table = [] {
+				std::vector<float> t(65536);
+				for (std::uint32_t i = 0; i < 65536; ++i)
+					t[i] = HalfOnce(static_cast<std::uint16_t>(i));
+				return t;
+			}();
+			return table[a_h];
 		}
 
 		// a mesh as it stands in the world at this moment: every vertex carried by its bones. False: no bones to carry it
@@ -722,8 +747,10 @@ namespace PCS::Scars
 			const std::uint32_t        stride = desc.GetSize(), at = desc.GetAttributeOffset(RE::BSGraphics::Vertex::VA_SKINNING), n = data->GetBoneCount();
 			if (!desc.HasFlag(RE::BSGraphics::Vertex::VF_SKINNED) || at + 12 > stride || n == 0 || n > 512 || io_mesh.pos.size() != parts->vertexCount)
 				return false;
-			std::vector<RE::NiTransform> to(n);
-			std::vector<char>            has(n, 0);
+			thread_local std::vector<RE::NiTransform> to;
+			thread_local std::vector<char>            has;
+			to.assign(n, RE::NiTransform{});
+			has.assign(n, 0);
 			for (std::uint32_t b = 0; b < n; ++b)
 				if (skin->bones[b]) {
 					to[b] = skin->bones[b]->world * data->GetBoneData()[b].skinToBone;
@@ -1042,7 +1069,8 @@ namespace PCS::Scars
 				why = p.name + ": " + w;
 				continue;
 			}
-			p.now = p.rest;
+			p.now.pos = p.rest.pos;  // 0.9.21: not the names and places on the texture, which the posed one never uses
+			p.now.tris = p.rest.tris;
 			if (!Pose(shown.geom.get(), p.now))
 				p.now.pos.clear();
 			p.Box();
@@ -1054,7 +1082,8 @@ namespace PCS::Scars
 				Posed p;
 				if (g && IsCover(g) && !IsCloth(player, g) && !ReadKeptOr(g, p.rest)) {
 					p.name = g->name.c_str();
-					p.now = p.rest;
+					p.now.pos = p.rest.pos;  // 0.9.21: as for the skins
+					p.now.tris = p.rest.tris;
 					if (Pose(g, p.now)) {
 						p.Box();
 						covers.push_back(std::move(p));
