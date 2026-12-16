@@ -98,7 +98,8 @@ namespace PCS::ShaderHook
 
 		// 0.18.0: the layout of the marks changed, and "compiled 0 times" is also what a normal session says once Community Shaders
 		// has our code in its cache: a small file next to the log keeps which layout was last compiled
-		constexpr std::string_view kLayout = "PCSPainted 3";
+		// 0.9.17: 4 (the scar code on every skin since 0.9.11, Community Shaders 2's anchors since 0.9.16): a cache of before asks to be cleared
+		constexpr std::string_view kLayout = "PCSPainted 4";
 
 		std::filesystem::path StampPath()
 		{
