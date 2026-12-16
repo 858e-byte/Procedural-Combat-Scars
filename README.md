@@ -11,14 +11,15 @@ Mod Skyrim SE (SKSE, **sans ESP**) : les coups et les sorts laissent des plaies 
 - **Chaque arme sa marque** (lame, hache, masse, flèche, griffes, morsure, cornes...), **20 familles de sorts** (feu, givre, foudre, poison, acide, sang, ombre...), l'élément d'une arme enchantée le long de sa coupure, 19 plaies du catalogue et 120 modèles de Plaies120.
 - **Gore** réglable : peau arrachée, jusqu'à l'os, lambeau, muscle à nu ; extrême : ventre écorché avec intestins, visage arraché jusqu'aux dents.
 - **Qui et où** : pour moi, mes suivants, les autres PNJ et les bêtes, à part : oui ou non, parties du corps permises, gore, gravité.
-- **Bêtes et monstres** : plaies à leur taille, sang dans la fourrure, vues à travers les coques de fourrure.
+- **Bêtes et monstres** : plaies à leur taille, sang dans la fourrure, vues à travers les coques de fourrure, qui s'ouvrent le long d'une coupure.
+- **Détail fin** : de près, le shader ajoute lui-même le grain d'une croûte, les fissures d'une brûlure, les cristaux du givre, les piqûres de l'acide, les reflets d'une plaie fraîche, sur tous les corps (3BA, CBBE, HIMBO, UBE).
 - **Soins** : potions et sorts de soin, toiles de lin (bandage visible), miel, graisse de troll et autres baumes ; recettes et marchands sans plugin ; SPID donne des soins à des PNJ.
 - **Malus** (à cocher) : une plaie fraîche ralentit, affaiblit les coups, la vigueur, la magie.
 
 ## Requis
 SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou Bottled Shaders 2.0.14). Conseillés : Core Impact Framework, SKSE Menu Framework. Facultatifs : Procedural Armor Destruction, Spell Perk Item Distributor. Détails : [DOCUMENTATION.md, 13. Compatibilité](DOCUMENTATION.md#13-compatibilité).
 
-**Installer** : avec un gestionnaire de mods, puis **vider le cache de shaders de Community Shaders** et relancer le jeu.
+**Installer** : avec un gestionnaire de mods, puis **vider le cache de shaders de Community Shaders** et relancer le jeu (à refaire quand une version le dit : la dernière fois, la 0.9.22). Compatible avec Procedural Armor Destruction : son corps refait à chaque coup garde nos marques.
 
 ## Documentation
 - **[DOCUMENTATION.md](DOCUMENTATION.md)** : tout le mod : blessures, règles, soins, menu et INI, code, construire et tester, journal, versions, limites, compatibilité, dépôt
