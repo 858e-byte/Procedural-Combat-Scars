@@ -1,4 +1,4 @@
-Procedural Combat Scars is free software, GPL-3.0-or-later (see LICENSE.txt). Its sources are in the Source folder.
+Procedural Combat Scars is free software, GPL-3.0-or-later (see LICENSE.txt). Its source code: https://github.com/858e-byte/Procedural-Combat-Scars
 Built with:
 - CommonLibSSE-NG (its licence is in its own sources)
 - SKSE Menu Framework's public API header, by Thiago099 (the framework itself is installed by the player)

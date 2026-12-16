@@ -9,7 +9,7 @@ Copy-Item "$root\build\windows\x64\release\ProceduralCombatScars.dll", "$root\da
 Copy-Item "$root\shaders\PCS\Scars.hlsli", "$root\shaders\PCS\Bake_vs.cso", "$root\shaders\PCS\Bake_ps.cso", "$root\shaders\PCS\Bake_slope.cso" "$stage\Shaders\PCS\"
 # 16/12 (0.9.22): no source in the zip: it is on the git repository (SOURCE.txt says where)
 Copy-Item "$root\data\ProceduralCombatScars_DISTR.ini" "$stage\"
-Copy-Item "$root\LICENSE.txt", "$root\THIRD_PARTY.txt", "$root\SOURCE.txt", "$root\LISEZMOI_TEST.md" "$stage\"
+Copy-Item "$root\LICENSE.txt", "$root\THIRD_PARTY.txt", "$root\SOURCE.txt" "$stage\"  # 16/12: the test plan stays on this machine
 $zip = "$root\dist\ProceduralCombatScars_$ver.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path "$stage\*" -DestinationPath $zip

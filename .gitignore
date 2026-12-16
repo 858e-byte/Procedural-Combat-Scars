@@ -1,4 +1,5 @@
-# Procedural Combat Scars - what stays on this machine
+# Procedural Combat Scars - the git repository holds the mod's source code only.
+# Everything else stays on this machine.
 
 # build output and caches (the xmake cache holds local paths)
 plugin/build/
@@ -8,12 +9,23 @@ plugin/dist/
 *.pdb
 *.obj
 *.exe
+__pycache__/
 
-# working folder: backups of every version, test renders, logs (gigabytes)
+# working notes: handoff, project state, test plans, design notes, documentation of the work
+PASSATION.md
+ETAT_DU_PROJET.md
+DOCUMENTATION.md
+CONCEPTION.md
+IDEES.md
+CATALOGUE_PLAIES.md
+ETUDE_CICATRICES.md
+ETENDUE_ET_SOINS.md
+BLESSURES.md
+plugin/LISEZMOI_TEST.md
+
+# study of installed mods, test tools, working folder, previews
+etude/
 plugin/work/
-
-# textures by other authors, studied only: never published
-etude/images/
-
-# out-of-game previews: some show textures of installed mods (beasts), kept here
 apercu/
+plugin/tools/*
+!plugin/tools/bake_shader.ps1
