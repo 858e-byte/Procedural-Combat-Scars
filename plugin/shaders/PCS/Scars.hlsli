@@ -12,9 +12,9 @@
 #ifndef PCS_SCARS_HLSLI
 #define PCS_SCARS_HLSLI
 
-Texture2D<float4> PCSTint : register(t122);
-Texture2D<float4> PCSOver : register(t123);
-Texture2D<float4> PCSForm : register(t124);
+// 0.9.25: one texture, three layers (0 tint, 1 over, 2 form), in t29: the one slot the skin's shader of every Community Shaders build we
+// know leaves free (Bottled Shaders 2.0.17 took t122 to t124 for its fur and its night eye)
+Texture2DArray<float4> PCSScars : register(t29);
 
 static bool   PCS_On = false;
 static float4 PCS_Tint = 0.5, PCS_Over = 0;
@@ -166,11 +166,11 @@ float2 PCS_Micro(float2 a_uv, float2 tx, float2 ty)
 void PCS_Relief(float3 mp, float2 uv, inout float4 baseColor, inout float4 normalColor)
 {
 	const float2 tx = ddx(uv), ty = ddy(uv);
-	PCS_Tint = PCSTint.SampleGrad(SampColorSampler, uv, tx * PCS_SHARP, ty * PCS_SHARP);
+	PCS_Tint = PCSScars.SampleGrad(SampColorSampler, float3(uv, 0), tx * PCS_SHARP, ty * PCS_SHARP);
 	const float3 px = ddx(mp), py = ddy(mp);
 	[branch] if (PCS_Tint.r + PCS_Tint.g + PCS_Tint.b > 0.002)
 	{
-		const float4 form = PCSForm.SampleGrad(SampColorSampler, uv, tx, ty);
+		const float4 form = PCSScars.SampleGrad(SampColorSampler, float3(uv, 2), tx, ty);
 		if (form.x + form.y < 0.002)                 // a tattoo: no ink in the scar
 			baseColor.a *= 1.0 - 0.9 * PCS_Tint.a;
 		// 0.9.11: every skin, not only a person's (FACEGEN, FACEGEN_RGB_TINT, TRUE_PBR): an animal's or a monster's body is drawn
@@ -186,7 +186,7 @@ void PCS_Relief(float3 mp, float2 uv, inout float4 baseColor, inout float4 norma
 				baseColor.a *= 1.0 - 0.9 * smoothstep(0.25, 0.75, PCS_Tint.a);
 #		endif
 			PCS_On = true;
-			PCS_Over = PCSOver.SampleGrad(SampColorSampler, uv, tx * PCS_SHARP, ty * PCS_SHARP);
+			PCS_Over = PCSScars.SampleGrad(SampColorSampler, float3(uv, 1), tx * PCS_SHARP, ty * PCS_SHARP);
 			// the skin's grain: its texture here, against the same four mips coarser (a sixteenth as fine)
 			{
 				const float  lod = TexColorSampler.CalculateLevelOfDetail(SampColorSampler, uv);

@@ -9,6 +9,7 @@
 
 #include "FernCore.h"
 #include "NoiseCore.h"
+#include "Settings.h"
 #include "ShaderHook.h"
 
 #include <fstream>
@@ -32,6 +33,10 @@ namespace PCS::Render
 		bool                      g_bound = false;  // render thread only
 
 		std::atomic<std::uint64_t> g_markedDraws{ 0 }, g_allDraws{ 0 };
+		// 0.9.25 (UBE bodies unseen, 16/12): every half minute, for each skin with scars, how many of its draws got the scars (0: its draws
+		// do not come here, or not as that geometry). Render thread only
+		std::unordered_map<const RE::BSGeometry*, std::uint32_t> g_drawnBy;
+		std::chrono::steady_clock::time_point                    g_lastTold{};
 		void (*g_refreshTask)() = nullptr;
 		std::chrono::steady_clock::time_point g_lastRefresh{};
 
@@ -144,21 +149,31 @@ namespace PCS::Render
 						ctx->ExecuteCommandList(list.Get(), TRUE);
 				}
 				g_allDraws.fetch_add(1, std::memory_order_relaxed);
+				if (now - g_lastTold > 30s) {
+					g_lastTold = now;
+					if (auto snap = g_snapshot.load(std::memory_order_acquire); snap && !snap->map.empty() && Settings::Get().debugLog) {
+						std::string line;
+						for (auto& [g, shown] : snap->map)
+							line += std::format("{}'{}'{} {}", line.empty() ? "" : ", ", g->name.c_str(), shown.overlay ? " (tattoo)" : "", g_drawnBy[g]);
+						logger::info("render: draws with scars in the last half minute, by skin: {}", line);
+					}
+					g_drawnBy.clear();
+				}
 				if (a_pass && a_pass->geometry && !ShaderHook::CacheKept()) {
 					if (auto snap = g_snapshot.load(std::memory_order_acquire); snap && !snap->map.empty())
 						if (auto it = snap->map.find(a_pass->geometry); it != snap->map.end() && it->second.skin) {
 							const auto&               skin = *it->second.skin;
-							const bool                only = it->second.overlay;
-							ID3D11ShaderResourceView* views[3]{ skin.from[0].Get(), only ? nullptr : skin.from[1].Get(), only ? nullptr : skin.from[2].Get() };
-							ctx->PSSetShaderResources(kSlot, 3, views);
+							ID3D11ShaderResourceView* view = it->second.overlay ? skin.ink.Get() : skin.all.Get();  // a tattoo: the first layer alone
+							ctx->PSSetShaderResources(kSlot, 1, &view);
+							++g_drawnBy[a_pass->geometry];
 							g_bound = true;
 							g_markedDraws.fetch_add(1, std::memory_order_relaxed);
 							return;
 						}
 				}
 				if (g_bound) {
-					ID3D11ShaderResourceView* none[3]{};
-					ctx->PSSetShaderResources(kSlot, 3, none);
+					ID3D11ShaderResourceView* none = nullptr;
+					ctx->PSSetShaderResources(kSlot, 1, &none);
 					g_bound = false;
 				}
 			}
@@ -181,12 +196,30 @@ namespace PCS::Render
 			a_where = {};
 		}
 		ComPtr<ID3D11CommandList> list;
-		if (!io_to || !g_painter.Paint(g_aside.Get(), *io_loaded, a_data, *io_to, a_where, &a_mesh, o_share) || FAILED(g_aside->FinishCommandList(FALSE, &list)))
+		if (!io_to || !g_painter.Paint(g_aside.Get(), *io_loaded, a_data, *io_to, a_where, &a_mesh, o_share))
+			return false;
+		if (io_to->wantsInk)
+			g_painter.Ink(g_aside.Get(), *io_to);  // a tattoo is over it
+		if (FAILED(g_aside->FinishCommandList(FALSE, &list)))
 			return false;
 		std::scoped_lock l(g_lock);
 		g_due.push_back(std::move(list));
 		g_some.store(true, std::memory_order_release);
 		++g_painted;
+		return true;
+	}
+
+	bool Ink(const std::shared_ptr<Bake::Target>& a_t)
+	{
+		if (!Ready() || !a_t)
+			return false;
+		a_t->wantsInk = true;
+		ComPtr<ID3D11CommandList> list;
+		if (!g_painter.Ink(g_aside.Get(), *a_t) || FAILED(g_aside->FinishCommandList(FALSE, &list)))
+			return false;
+		std::scoped_lock l(g_lock);
+		g_due.push_back(std::move(list));
+		g_some.store(true, std::memory_order_release);
 		return true;
 	}
 

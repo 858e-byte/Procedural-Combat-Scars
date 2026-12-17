@@ -100,7 +100,7 @@ namespace PCS::ShaderHook
 		// has our code in its cache: a small file next to the log keeps which layout was last compiled
 		// 0.9.17: 4 (the scar code on every skin since 0.9.11, Community Shaders 2's anchors since 0.9.16): a cache of before asks to be cleared
 		// 0.9.18: 5 (fur shells open along the cut, Scars.hlsli)
-		constexpr std::string_view kLayout = "PCSPainted 6";  // 0.9.22: the fine detail (Scars.hlsli PCS_Micro)
+		constexpr std::string_view kLayout = "PCSPainted 7";  // 0.9.25: the scars in one texture of three layers, t29 (Bottled Shaders 2.0.17)
 
 		std::filesystem::path StampPath()
 		{

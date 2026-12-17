@@ -2212,7 +2212,7 @@ namespace PCS::Scars
 			k.seen = false;
 		int        placedAgain = 0, changed = 0;
 		std::unordered_map<std::uint64_t, const RE::BSGeometry*> owner;   // a kind of skin -> the one its marks follow
-		std::unordered_map<std::uint64_t, std::shared_ptr<const Bake::Target>> painted;  // a kind of skin -> its textures, for the tattoos over it
+		std::unordered_map<std::uint64_t, std::shared_ptr<Bake::Target>> painted;  // a kind of skin -> its textures, for the tattoos over it
 		int                                                      paintedNow = 0;
 		float                                                    share = 0;
 		std::unordered_map<std::uint64_t, const Kept*>           twins;   // the same vertices: worked out once
@@ -2317,6 +2317,8 @@ namespace PCS::Scars
 			const auto kind = k.mesh->Kind() ^ (s.head ? 1ull << 63 : 0ull);
 			if (s.part == Part::kOverlay || s.part == Part::kFur) {  // the same texture space as the skin under it: what that one has, nothing to work out
 				if (const auto it = painted.find(s.part == Part::kFur ? s.host : kind); it != painted.end() && (s.part == Part::kFur || Settings::Get().overlays)) {
+					if (s.part == Part::kOverlay && !it->second->ink)
+						Render::Ink(it->second);  // 0.9.25: the tattoo's copy of the first layer
 					snap->map[s.geom.get()] = { it->second, s.part == Part::kOverlay };
 					snap->keep.push_back(s.geom);
 				}

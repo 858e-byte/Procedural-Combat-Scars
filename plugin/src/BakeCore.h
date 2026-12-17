@@ -22,11 +22,21 @@ namespace PCS::Bake
 	using Data = std::array<float, 4 * kFloat4s>;
 	inline constexpr int kTextures = 3;
 
+	// 0.9.25: the three textures are the three layers of one (Texture2DArray), read in one slot by the game's shader (t29): Bottled
+	// Shaders 2.0.17 took t122 and t123 for its fur and t124 for its night eye, and left the scars unseen; t29 is the one slot the skin's
+	// shader of Community Shaders 1 and 2, Bottled, Open and Rogue Shaders all leave free
 	struct Target
 	{
 		int                              side = 0;
-		ComPtr<ID3D11RenderTargetView>   to[kTextures];
-		ComPtr<ID3D11ShaderResourceView> from[kTextures];
+		ComPtr<ID3D11RenderTargetView>   to[kTextures];    // each layer
+		ComPtr<ID3D11ShaderResourceView> from[kTextures];  // each layer alone
+		ComPtr<ID3D11Texture2D>          layers;
+		ComPtr<ID3D11ShaderResourceView> all;              // the three: what the game's shader reads
+		// a tattoo over the skin reads the first layer alone (its form and colour empty: Scars.hlsli takes it for a tattoo): a copy of
+		// that layer with two empty ones, made only when a tattoo is there
+		ComPtr<ID3D11Texture2D>          inkLayers;
+		ComPtr<ID3D11ShaderResourceView> ink;
+		bool                             wantsInk = false;
 	};
 	struct Geometry
 	{
@@ -164,21 +174,59 @@ namespace PCS::Bake
 			}
 			d.Width = d.Height = a_side;
 			d.MipLevels = 0;
-			d.ArraySize = 1;
+			d.ArraySize = kTextures;
 			d.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 			d.SampleDesc.Count = 1;
 			d.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
 			d.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
 			t->side = a_side;
+			if (FAILED(_device->CreateTexture2D(&d, nullptr, &t->layers)) || FAILED(_device->CreateShaderResourceView(t->layers.Get(), nullptr, &t->all)))
+				return nullptr;
 			for (int i = 0; i < kTextures; ++i) {
-				ComPtr<ID3D11Texture2D>       x;
 				D3D11_RENDER_TARGET_VIEW_DESC v{};
 				v.Format = d.Format;
-				v.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
-				if (FAILED(_device->CreateTexture2D(&d, nullptr, &x)) || FAILED(_device->CreateRenderTargetView(x.Get(), &v, &t->to[i])) || FAILED(_device->CreateShaderResourceView(x.Get(), nullptr, &t->from[i])))
+				v.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
+				v.Texture2DArray = { 0, static_cast<UINT>(i), 1 };
+				D3D11_SHADER_RESOURCE_VIEW_DESC r{};
+				r.Format = d.Format;
+				r.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
+				r.Texture2DArray = { 0, static_cast<UINT>(-1), static_cast<UINT>(i), 1 };
+				if (FAILED(_device->CreateRenderTargetView(t->layers.Get(), &v, &t->to[i])) || FAILED(_device->CreateShaderResourceView(t->layers.Get(), &r, &t->from[i])))
 					return nullptr;
 			}
 			return t;
+		}
+
+		// the tattoos' copy of a_t (made the first time), its first layer brought up to date; on any context, after Paint
+		bool Ink(ID3D11DeviceContext* a_ctx, Target& a_t) const
+		{
+			if (!a_t.layers)
+				return false;
+			D3D11_TEXTURE2D_DESC d{};
+			a_t.layers->GetDesc(&d);
+			if (!a_t.inkLayers) {
+				if (FAILED(_device->CreateTexture2D(&d, nullptr, &a_t.inkLayers)) || FAILED(_device->CreateShaderResourceView(a_t.inkLayers.Get(), nullptr, &a_t.ink))) {
+					a_t.inkLayers.Reset();
+					a_t.ink.Reset();
+					return false;
+				}
+				constexpr float none[4]{};
+				for (UINT m = 0; m < d.MipLevels; ++m)
+					for (UINT i = 1; i < d.ArraySize; ++i) {  // the second and third layers: empty, at every size
+						D3D11_RENDER_TARGET_VIEW_DESC v{};
+						v.Format = d.Format;
+						v.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
+						v.Texture2DArray = { m, i, 1 };
+						ComPtr<ID3D11RenderTargetView> rtv;
+						if (SUCCEEDED(_device->CreateRenderTargetView(a_t.inkLayers.Get(), &v, &rtv)))
+							a_ctx->ClearRenderTargetView(rtv.Get(), none);
+					}
+			}
+			for (UINT m = 0; m < d.MipLevels; ++m) {
+				const UINT sub = D3D11CalcSubresource(m, 0, d.MipLevels);
+				a_ctx->CopySubresourceRegion(a_t.inkLayers.Get(), sub, 0, 0, 0, a_t.layers.Get(), sub, nullptr);
+			}
+			return true;
 		}
 
 		std::shared_ptr<Geometry> Load(const Skin::Mesh& m) const
