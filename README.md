@@ -15,11 +15,6 @@ Ce dépôt contient le **code source** du mod (GPL-3.0). Chaque version publiée
 - **Détail fin** calculé à l'affichage : grain des croûtes, fissures des brûlures, cristaux du givre.
 - **Soins** : potions, toiles de lin, miel et autres baumes. **Malus** à cocher.
 
-## Pour les autres mods (API)
-Depuis la 0.9.24, un autre plugin SKSE peut garder les cicatrices d'un personnage, lui poser une plaie sans coup, les compter, et être prévenu de chaque nouvelle marque. En-tête à inclure : [`plugin/src/CombatScarsAPI.h`](plugin/src/CombatScarsAPI.h), sous licence **MIT** (ce fichier seulement ; le mod reste GPL-3.0). Son mode d'emploi est en tête du fichier.
-
-*English: since 0.9.24 other SKSE plugins can keep an actor's scars, add a wound without a blow, count marks and listen for new ones. Include [`plugin/src/CombatScarsAPI.h`](plugin/src/CombatScarsAPI.h) (MIT licensed, this file only); usage is at its top.*
-
 ## Requis
 SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou ses forks Bottled Shaders 2.0.14 à 2.0.17, Open Shaders 2.27, Rogue Shaders 1.5). Conseillés : Core Impact Framework, SKSE Menu Framework. Facultatifs : Procedural Armor Destruction, Spell Perk Item Distributor.
 

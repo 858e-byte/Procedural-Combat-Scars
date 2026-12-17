@@ -14,7 +14,6 @@
 #include <optional>
 #include <random>
 #include <set>
-#include <unordered_set>
 
 namespace PCS::Scars
 {
@@ -479,47 +478,6 @@ namespace PCS::Scars
 		std::size_t                          MostPlayer() { return static_cast<std::size_t>(std::clamp(Settings::Get().most, 16, static_cast<int>(Bake::kMost))); }
 		constexpr std::size_t                kMostOther = 16, kMostOthers = 48, kMostFollower = 48;  // 0.9.15: a follower is seen all along
 
-		// 0.9.24: what other plugins ask (CombatScarsAPI.h). Kept: someone whose scars stay with him (a nemesis another mod keeps alive, even
-		// one made in game), saved, beyond the 48 followed, with a follower's room. Waiting: wounds made off-screen, put on him when he is
-		// next loaded
-		std::unordered_set<RE::FormID> g_keep;
-		struct Waiting
-		{
-			std::uint32_t kind = 0, place = 0;
-			float         age = 0;
-			bool          permanent = false;
-		};
-		std::unordered_map<RE::FormID, std::vector<Waiting>> g_waiting;
-		Heard                                                 g_heard = nullptr;
-		bool                                                  g_fromApi = false;
-
-		// as CombatScarsAPI::Kind
-		std::uint32_t KindOf(const Skin::Mark& a_m)
-		{
-			if (Magic::IsZone(a_m.chop)) {
-				switch (static_cast<int>(a_m.chop) - static_cast<int>(Magic::kFirstZone)) {
-				case Magic::kFire: case Magic::kColdfire: case Magic::kLava: case Magic::kSun: case Magic::kScald: return 7;
-				case Magic::kFrost: return 8;
-				case Magic::kShock: return 9;
-				case Magic::kVenom: return 10;
-				case Magic::kAcid: return 11;
-				default: return 12;
-				}
-			}
-			switch (a_m.weapon) {
-			case Rules::kDagger: case Rules::kSword: case Rules::kGreatsword: return 0;
-			case Rules::kAxe: case Rules::kBattleaxe: return 1;
-			case Rules::kHorns: return 2;
-			case Rules::kMace: case Rules::kWarhammer: case Rules::kFist: case Rules::kHooves: return 3;
-			case Rules::kClaws: return 4;
-			case Rules::kBite: return 5;
-			case Rules::kArrow: return 6;
-			default: return 12;
-			}
-		}
-		// a new mark on the one worked on: whoever listens is told
-		void Announce(const Skin::Mark& a_m);
-
 		struct Scope
 		{
 			Body* was = g_me;
@@ -718,7 +676,7 @@ namespace PCS::Scars
 		bool Room(const Skin::Mark& a_new)
 		{
 			const bool other = g_me->id != 0;
-			if (g_me->marks.size() < (!other ? MostPlayer() : Group() == 1 || g_keep.contains(g_me->id) ? kMostFollower : kMostOther))
+			if (g_me->marks.size() < (!other ? MostPlayer() : Group() == 1 ? kMostFollower : kMostOther))
 				return true;
 			// 0.9.15: someone else, full: a new wound always gets in (0.9.14's test: a follower with 16 marks, every one of 63 blows
 			// refused, "the scars there matter more", and none of the 16 seen: under her armour, or inside her mouth, a skin no longer
@@ -1030,7 +988,6 @@ namespace PCS::Scars
 		if (!Room(k))
 			g_me->marks.erase(g_me->marks.begin());
 		g_me->marks.push_back(k);
-		Announce(k);
 		logger::info("scar {}: '{}' on '{}' ({} vertices) at ({:.1f}, {:.1f}, {:.1f}), facing ({:.2f}, {:.2f}, {:.2f})", k.id, s.en, on.name, on.pos.size(), k.at.x, k.at.y, k.at.z, k.face.x,
 			k.face.y, k.face.z);
 		Tell(s.en, s.fr);
@@ -1632,7 +1589,6 @@ namespace PCS::Scars
 		if (big)
 			lastBig = now;
 		g_me->marks.push_back(k);
-		Announce(k);
 		constexpr const char* levels[]{ "light", "serious", "lasting" };
 		say(std::format("{}scar {} ({}), {}, {}, on '{}' at ({:.1f}, {:.1f}, {:.1f}), {:.1f} units long, {}{:.0f} degrees from the level by {}, found in {:.1f} ms (reading {:.1f})", a_s.extra ? "second wound, " : "", k.id, levels[k.level], Rules::kPartNames[Rules::PartAt(k.at, facing, body.head)].en, how, body.name, k.at.x, k.at.y, k.at.z, 2 * k.half,
 			stab ? "a stab, " : bruise ? "a bruise, " : !onFace.empty() ? onFace + ", " : !moreName.empty() ? moreName + ", " : "", AngleOf(k.way, k.face), axis,
@@ -1674,14 +1630,7 @@ namespace PCS::Scars
 		}
 	}
 
-	bool Known(RE::FormID a_who)
-	{
-		if (g_others.contains(a_who) || g_keep.contains(a_who))
-			return true;
-		// 0.9.24: the kept are not counted among the 48
-		const auto kept = static_cast<std::size_t>(std::ranges::count_if(g_others, [](const auto& p) { return g_keep.contains(p.first); }));
-		return g_others.size() - kept < kMostOthers;
-	}
+	bool Known(RE::FormID a_who) { return g_others.contains(a_who) || g_others.size() < kMostOthers; }
 
 	std::uint32_t Newest() { return g_next - 1; }
 
@@ -1945,7 +1894,6 @@ namespace PCS::Scars
 			++g_next;
 			lastScar = now;
 			g_me->marks.push_back(k);
-			Announce(k);
 			constexpr const char* levels[]{ "light", "serious", "lasting" };
 			constexpr const char* reaches[]{ "a place", "a side", "hands and feet first", "everywhere" };
 			say(std::format("scar {} ({}) on '{}', {}, {:.0f} units wide, covered {:#x}", k.id, levels[k.level], body.name, Magic::IsZone(k.chop) ? reaches[w.reach & 3] : "a blow", 2 * k.half, covered));
@@ -2510,8 +2458,6 @@ namespace PCS::Scars
 	{
 		Malus::Reset();
 		g_others.clear();
-		g_keep.clear();
-		g_waiting.clear();
 		g_player.bare.reset();  // perhaps someone else
 		Clear();
 	}
@@ -2523,144 +2469,11 @@ namespace PCS::Scars
 		Publish();
 	}
 
-	// 0.9.24: what other plugins ask (CombatScarsAPI.h)
-	namespace
-	{
-		void Announce(const Skin::Mark& a_m)
-		{
-			if (g_heard)
-				g_heard(g_me->id ? g_me->id : 0x14, a_m.id, KindOf(a_m), a_m.head != 0, g_fromApi);
-		}
-
-		// a wound without a blow, on someone loaded: as the menu's test blows and spells make theirs, from in front of him
-		bool Apply(RE::FormID a_who, const Waiting& a_w)
-		{
-			auto* actor = RE::TESForm::LookupByID<RE::Actor>(a_who);
-			if (!actor || !actor->Is3DLoaded())
-				return false;
-			const RE::FormID   who = a_who == 0x14 ? 0 : a_who;
-			const float        h = actor->GetAngleZ();
-			const RE::NiPoint3 toward(std::sin(h), std::cos(h), 0.0f);
-			const bool         face = a_w.place == 1 || a_w.place == 2;
-			const auto         before = g_next;
-			g_fromApi = true;
-			if (a_w.kind >= 7) {  // burn, frost, shock, poison, acid, other magic
-				constexpr int families[]{ Magic::kFire, Magic::kFrost, Magic::kShock, Magic::kVenom, Magic::kAcid, Magic::kArcane };
-				Spell         s;
-				s.who = who;
-				s.test = true;
-				s.head = face || a_w.place == 3;
-				s.cast.family = families[(std::min)(a_w.kind - 7, 5u)];
-				s.cast.hurt = 0.40f;
-				s.toward = toward;
-				Cast(s);
-			} else {
-				constexpr int weapons[]{ Rules::kSword, Rules::kBattleaxe, Rules::kHorns, Rules::kMace, Rules::kClaws, Rules::kBite, Rules::kArrow };
-				constexpr int parts[]{ Rules::kAnywhere, Rules::kHead, Rules::kHead, Rules::kHead, Rules::kArms, Rules::kHands, Rules::kTorso, Rules::kBack, Rules::kLegs, Rules::kFeet };
-				Strike        s;
-				s.who = who;
-				s.test = true;
-				s.blow.weapon = weapons[a_w.kind];
-				s.blow.hurt = 0.30f;
-				s.blow.power = true;
-				s.toward = toward;
-				s.in = toward * -1.0f;
-				s.part = parts[(std::min)(a_w.place, 9u)];
-				if (face) {  // one of the face's own wounds made by such a blow; the eye's only, for the eye
-					std::vector<int> fit;
-					for (int i = 0; i < Rules::kFaceWounds; ++i) {
-						const bool eye = i == 0 || i == 1 || i == 9;
-						if ((Rules::kFace[i].by >> s.blow.weapon & 1u) && (a_w.place == 1 || eye))
-							fit.push_back(i);
-					}
-					if (!fit.empty())
-						s.face = fit[(std::min)(fit.size() - 1, static_cast<std::size_t>(Roll() * static_cast<float>(fit.size())))];
-				}
-				Take(s);
-				if (g_next == before && s.face >= 0) {  // that one is there already, or not on this head: anywhere on it
-					s.face = -1;
-					Take(s);
-				}
-			}
-			g_fromApi = false;
-			if (g_next == before)
-				return false;
-			const auto  id = g_next - 1;
-			const Scope scope(who);
-			SetAge(id, a_w.age);
-			if (a_w.permanent)
-				SetFate(id, Rules::kKeep);
-			return true;
-		}
-	}
-
-	bool KeepFor(RE::FormID a_who, bool a_keep)
-	{
-		if (!a_who || a_who == 0x14)
-			return true;  // the player is always kept
-		if (a_keep ? g_keep.insert(a_who).second : g_keep.erase(a_who) > 0)
-			logger::info("api: {:08X} {}", a_who, a_keep ? "kept" : "no longer kept");
-		return true;
-	}
-
-	bool IsKept(RE::FormID a_who) { return !a_who || a_who == 0x14 || g_keep.contains(a_who); }
-
-	bool AddWound(RE::FormID a_who, std::uint32_t a_kind, std::uint32_t a_place, float a_age, bool a_permanent)
-	{
-		auto* actor = RE::TESForm::LookupByID<RE::Actor>(a_who);
-		if (!actor || a_kind > 12 || a_place > 9 || !std::isfinite(a_age))
-			return false;
-		if (a_who != 0x14 && !Settings::Get().For(actor->IsPlayerTeammate() ? 1 : IsBeast(actor) ? 3 : 2).on)
-			return false;  // the player turned their scars off
-		const Waiting w{ a_kind, a_place, std::clamp(a_age, 0.0f, 3.0f), a_permanent };
-		if (actor->Is3DLoaded()) {
-			const bool made = Apply(a_who, w);
-			if (Settings::Get().debugLog)
-				logger::info("api: a wound on {:08X} (kind {}, place {}, age {:.1f}{}): {}", a_who, a_kind, a_place, w.age, a_permanent ? ", for life" : "", made ? "made" : "no bare skin there");
-			return made;
-		}
-		g_waiting[a_who].push_back(w);
-		if (Settings::Get().debugLog)
-			logger::info("api: a wound on {:08X} waits for him to be loaded", a_who);
-		return true;
-	}
-
-	std::uint32_t CountMarks(RE::FormID a_who, std::uint32_t* o_onHead)
-	{
-		const Body* b = !a_who || a_who == 0x14 ? &g_player : nullptr;
-		if (!b)
-			if (const auto it = g_others.find(a_who); it != g_others.end())
-				b = &it->second;
-		if (o_onHead)
-			*o_onHead = b ? static_cast<std::uint32_t>(std::ranges::count_if(b->marks, [](const Skin::Mark& m) { return m.head != 0; })) : 0;
-		return b ? static_cast<std::uint32_t>(b->marks.size()) : 0;
-	}
-
-	void SetHeard(Heard a_heard) { g_heard = a_heard; }
-
 	// about once a second: the player, then a few of the others, in turn
 	void Tick()
 	{
 		Rebuild();
 		Malus::Update(g_player.marks);
-		// 0.9.24: wounds another plugin made while their bearer was away, now that he is here
-		for (auto it = g_waiting.begin(); it != g_waiting.end();) {
-			auto* actor = RE::TESForm::LookupByID<RE::Actor>(it->first);
-			if (!actor) {
-				it = g_waiting.erase(it);
-				continue;
-			}
-			if (!actor->Is3DLoaded()) {
-				++it;
-				continue;
-			}
-			const auto who = it->first;
-			const auto list = std::move(it->second);
-			it = g_waiting.erase(it);
-			for (auto& w : list)
-				if (!Apply(who, w))
-					logger::info("api: a waiting wound could not be made on {:08X} (no bare skin there)", who);
-		}
 		if (g_others.empty())
 			return;
 		auto*       player = RE::PlayerCharacter::GetSingleton();
@@ -2674,9 +2487,7 @@ namespace PCS::Scars
 			auto&      b = it->second;
 			auto*      actor = RE::TESForm::LookupByID<RE::Actor>(it->first);
 			const bool there = actor && actor->Is3DLoaded();
-			const bool kept = actor && g_keep.contains(it->first);  // 0.9.24: another plugin keeps him: not forgotten when he goes
-			if (b.marks.empty() || !Settings::Get().For(actor && actor->IsPlayerTeammate() ? 1 : actor && IsBeast(actor) ? 3 : 2).on ||
-				(!there && !kept && (!actor || actor->IsDead() || it->first >= 0xFF000000))) {
+			if (b.marks.empty() || !Settings::Get().For(actor && actor->IsPlayerTeammate() ? 1 : actor && IsBeast(actor) ? 3 : 2).on || (!there && (!actor || actor->IsDead() || it->first >= 0xFF000000))) {
 				changed = changed || b.drawn;
 				it = g_others.erase(it);
 				continue;
@@ -2718,7 +2529,7 @@ namespace PCS::Scars
 		put(0);
 		for (auto& [id, b] : g_others) {
 			const auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
-			if (b.marks.empty() || !actor || (!g_keep.contains(id) && (id >= 0xFF000000 || actor->IsDead())))  // 0.9.24: the kept, made in game or dead
+			if (b.marks.empty() || id >= 0xFF000000 || !actor || actor->IsDead())
 				continue;
 			const auto one = SaveFormat::Write(b.marks);
 			put(id);
@@ -2731,33 +2542,6 @@ namespace PCS::Scars
 			logger::error("save: could not write the others' scars");
 		else if (n)
 			logger::info("save: {} other(s) with scars", n);
-		// 0.9.24: who other plugins keep, and the wounds waiting for their bearer
-		if (!g_keep.empty() || !g_waiting.empty()) {
-			std::vector<std::uint8_t> k;
-			const auto                add = [&](const void* a_p, std::size_t a_n) { k.insert(k.end(), static_cast<const std::uint8_t*>(a_p), static_cast<const std::uint8_t*>(a_p) + a_n); };
-			const auto                nk = static_cast<std::uint32_t>(g_keep.size());
-			add(&nk, 4);
-			for (const auto id : g_keep)
-				add(&id, 4);
-			const auto nw = static_cast<std::uint32_t>(g_waiting.size());
-			add(&nw, 4);
-			for (auto& [id, list] : g_waiting) {
-				const auto c = static_cast<std::uint32_t>(list.size());
-				add(&id, 4);
-				add(&c, 4);
-				for (auto& w : list) {
-					const std::uint32_t perm = w.permanent ? 1u : 0u;
-					add(&w.kind, 4);
-					add(&w.place, 4);
-					add(&w.age, 4);
-					add(&perm, 4);
-				}
-			}
-			if (!a_intfc->OpenRecord('PCSK', 1) || !a_intfc->WriteRecordData(k.data(), static_cast<std::uint32_t>(k.size())))
-				logger::error("save: could not write who other plugins keep");
-			else
-				logger::info("save: {} kept by other plugins, {} with wounds waiting", g_keep.size(), g_waiting.size());
-		}
 	}
 
 	void Load(SKSE::SerializationInterface* a_intfc)
@@ -2767,40 +2551,6 @@ namespace PCS::Scars
 		while (a_intfc->GetNextRecordInfo(type, version, length)) {
 			if (type == 'PCSA') {
 				Malus::Load(a_intfc, version, length);
-				continue;
-			}
-			if (type == 'PCSK' && version == 1 && length >= 8 && length <= (4u << 20)) {  // 0.9.24
-				std::vector<std::uint8_t> data(length);
-				data.resize(a_intfc->ReadRecordData(data.data(), length));
-				std::size_t at = 0;
-				const auto  take = [&](void* o, std::size_t a_n) {
-					if (data.size() - at < a_n)
-						return false;
-					std::memcpy(o, data.data() + at, a_n);
-					at += a_n;
-					return true;
-				};
-				std::uint32_t n = 0, id = 0, c = 0;
-				RE::FormID    now = 0;
-				if (take(&n, 4))
-					for (; n && take(&id, 4); --n)
-						if (a_intfc->ResolveFormID(id, now) && now != 0x14)
-							g_keep.insert(now);
-				if (take(&n, 4))
-					for (; n && take(&id, 4) && take(&c, 4); --n) {
-						std::vector<Waiting> list;
-						for (; c; --c) {
-							Waiting       w;
-							std::uint32_t perm = 0;
-							if (!take(&w.kind, 4) || !take(&w.place, 4) || !take(&w.age, 4) || !take(&perm, 4))
-								break;
-							w.permanent = perm != 0;
-							list.push_back(w);
-						}
-						if (a_intfc->ResolveFormID(id, now) && !list.empty())
-							g_waiting[now] = std::move(list);
-					}
-				logger::info("load: {} kept by other plugins, {} with wounds waiting", g_keep.size(), g_waiting.size());
 				continue;
 			}
 			if (type == 'PCSN' && version == 1 && length >= 4 && length <= (16u << 20)) {
