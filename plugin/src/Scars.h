@@ -86,6 +86,14 @@ namespace PCS::Scars
 	};
 	std::vector<View> List();
 
+	// 0.9.24: for other plugins (Api.cpp, CombatScarsAPI.h). Main thread only. a_who: a form ID (0x14 the player)
+	bool          KeepFor(RE::FormID a_who, bool a_keep);                                                          // kept, saved, beyond the limits
+	bool          IsKept(RE::FormID a_who);
+	bool          AddWound(RE::FormID a_who, std::uint32_t a_kind, std::uint32_t a_place, float a_age, bool a_permanent);  // CombatScarsAPI::Kind, Place
+	std::uint32_t CountMarks(RE::FormID a_who, std::uint32_t* o_onHead);
+	using Heard = void (*)(RE::FormID a_who, std::uint32_t a_mark, std::uint32_t a_kind, bool a_onHead, bool a_fromApi);
+	void          SetHeard(Heard a_heard);  // told of every new mark (Api.cpp passes it on)
+
 	void Save(SKSE::SerializationInterface* a_intfc);
 	void Load(SKSE::SerializationInterface* a_intfc);
 }
