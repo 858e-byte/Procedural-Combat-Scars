@@ -16,7 +16,7 @@ Ce dépôt contient le **code source** du mod (GPL-3.0). Chaque version publiée
 - **Soins** : potions, toiles de lin, miel et autres baumes. **Malus** à cocher.
 
 ## Requis
-SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou Bottled Shaders 2.0.14). Conseillés : Core Impact Framework, SKSE Menu Framework. Facultatifs : Procedural Armor Destruction, Spell Perk Item Distributor.
+SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou ses forks Bottled Shaders 2.0.14, Open Shaders 2.27, Rogue Shaders 1.5). Conseillés : Core Impact Framework, SKSE Menu Framework. Facultatifs : Procedural Armor Destruction, Spell Perk Item Distributor.
 
 **Installer** : avec un gestionnaire de mods, puis **vider le cache de shaders de Community Shaders** et relancer le jeu.
 

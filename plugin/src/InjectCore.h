@@ -174,6 +174,21 @@ namespace PCS::Inject
 			"#\tendif\n";
 	}
 
+	// 0.9.23: Open Shaders 2.27 (a fork of Community Shaders): linear lighting set in game, and its colours may be in ACEScg there: told
+	// back to the skin's gamma colours and forth around ours, as its own FaceGen tint does
+	inline const std::string kColourOpen = detail::kGate +
+		"\t[branch] if (PCS_On)  // Procedural Combat Scars: the colour\n"
+		"\t{\n"
+		"\t\tif (!SharedData::linearLightingSettings.enableLinearLighting)\n"
+		"\t\t\tbaseColor.xyz = PCS_Colour(baseColor.xyz);\n"
+		"\t\telse {\n"
+		"\t\t\tfloat3 pcsSrgb = ENABLE_ACEScg ? AP1TosRGB(baseColor.xyz) : baseColor.xyz;\n"
+		"\t\t\tbaseColor.xyz = Color::GamutTransform(Color::SkyrimGammaToLinear(PCS_Colour(Color::LinearToSkyrimGamma(pcsSrgb))));\n"
+		"\t\t}\n"
+		"\t\tglossiness = saturate(glossiness + 0.5 * PCS_Gloss);\n"
+		"\t}\n"
+		"#\tendif\n";
+
 	inline Result Run(std::string_view a_src)
 	{
 		Result r;
@@ -202,7 +217,11 @@ namespace PCS::Inject
 			     detail::InsertAt(t,
 			         { { "#\telif defined(FACEGEN_RGB_TINT) && !defined(ENABLE_LL)\n\tbaseColor.xyz = GetFacegenRGBTintBaseColor(baseColor.xyz, uv);\n"
 			             "#\tendif  // FACEGEN\n", false } },
-			         detail::kColour2, "colour", note);
+			         detail::kColour2, "colour", none) ||
+			     detail::InsertAt(t,
+			         { { "baseColor.xyz = Color::GamutTransform(Color::SkyrimGammaToLinear(GetFacegenRGBTintBaseColor(Color::LinearToSkyrimGamma(linearSrgbBaseColor), uv)));\n"
+			             "\t}\n#\tendif  // FACEGEN\n", false } },
+			         kColourOpen, "colour", note);
 		}
 		if (!ok) {
 			r.note = note;
