@@ -134,7 +134,9 @@ namespace PCS::Inject
 
 		// a scar is only ever on what bones carry: skins, and the tattoos over them. Walls, weapons, trees, hair and eyes are compiled
 		// without a line of ours (Community Shaders compiles Lighting.hlsl some 600 times)
-		inline const std::string kGate = "#\tif defined(SKINNED) && !defined(HAIR) && !defined(EYE) && !defined(TREE_ANIM) && !defined(LANDSCAPE) && !defined(LODLANDSCAPE) && !defined(LOD) && !defined(WORLD_MAP)\n";
+		// 0.9.25: and a body's skin told by its technique (FACEGEN_RGB_TINT, FACEGEN): a skin whose normal map is along the texture (UBE)
+		// has its pixel shader compiled without SKINNED (only a model space normal needs it there), and had no line of ours
+		inline const std::string kGate = "#\tif (defined(SKINNED) || defined(FACEGEN_RGB_TINT) || defined(FACEGEN)) && !defined(HAIR) && !defined(EYE) && !defined(TREE_ANIM) && !defined(LANDSCAPE) && !defined(LODLANDSCAPE) && !defined(LOD) && !defined(WORLD_MAP)\n";
 
 		inline const std::string kInclude =
 			"\n" + kGate + "#\tinclude \"PCS/Scars.hlsli\"  // Procedural Combat Scars\n#\tendif\n";
