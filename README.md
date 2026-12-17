@@ -21,7 +21,7 @@ Depuis la 0.9.24, un autre plugin SKSE peut garder les cicatrices d'un personnag
 *English: since 0.9.24 other SKSE plugins can keep an actor's scars, add a wound without a blow, count marks and listen for new ones. Include [`plugin/src/CombatScarsAPI.h`](plugin/src/CombatScarsAPI.h) (MIT licensed, this file only); usage is at its top.*
 
 ## Requis
-SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou ses forks Bottled Shaders 2.0.14, Open Shaders 2.27, Rogue Shaders 1.5). Conseillés : Core Impact Framework, SKSE Menu Framework. Facultatifs : Procedural Armor Destruction, Spell Perk Item Distributor.
+SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou ses forks Bottled Shaders 2.0.14 à 2.0.17, Open Shaders 2.27, Rogue Shaders 1.5). Conseillés : Core Impact Framework, SKSE Menu Framework. Facultatifs : Procedural Armor Destruction, Spell Perk Item Distributor.
 
 **Installer** : avec un gestionnaire de mods, puis **vider le cache de shaders de Community Shaders** et relancer le jeu.
 
