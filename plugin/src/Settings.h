@@ -32,6 +32,8 @@ namespace PCS
 		bool  goreFace = true;     // on the face too, split ears included
 		bool  potions = true;      // potions and healing spells close the wounds
 		bool  fromBag = true;      // a bandage or a balm chosen in the inventory is put on
+		bool  remarks = true;      // 0.9.27: people near remark on the player's wounds (text)
+		float remarkGap = 90.0f;   // seconds between two remarks, at least
 		// 0.9.6: which wounds are made at all (the face and gore have their own)
 		bool  cuts = true, blunt = true, beasts = true, gaping = true, burns = true, cold = true, lightning = true, rot = true, strange = true;
 		// 0.9.6: fresh wounds slow the body down (off unless chosen)
@@ -88,6 +90,8 @@ namespace PCS
 			f("Care", "bPotionsClose", potions);
 			f("Care", "bFromInventory", fromBag);
 			f("Care", "iCareKey", careKey);
+			f("Remarks", "bEnabled", remarks);
+			f("Remarks", "fSecondsBetween", remarkGap);
 		f("Kinds", "bCuts", cuts);
 		f("Kinds", "bBlunt", blunt);
 		f("Kinds", "bBeasts", beasts);

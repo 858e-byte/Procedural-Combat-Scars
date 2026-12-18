@@ -5,6 +5,8 @@
 
 #include "FormsRules.h"
 #include "MalusApply.h"
+#include "Oar.h"
+#include "Remarks.h"
 #include "Places.h"
 #include "Render.h"
 #include "SaveFormat.h"
@@ -551,9 +553,22 @@ namespace PCS::Scars
 		}
 		bool       IsOther() { return g_me->id != 0; }
 
+		// 0.9.27: what Open Animation Replacer's conditions read (Oar.h), for everyone with marks
+		void PublishStatus()
+		{
+			std::unordered_map<RE::FormID, Oar::Summary> all;
+			if (!g_player.marks.empty())
+				all[0x14] = Oar::Of(g_player.marks);
+			for (auto& [id, b] : g_others)
+				if (!b.marks.empty())
+					all[id] = Oar::Of(b.marks);
+			Oar::Publish(std::move(all));
+		}
+
 		// what everyone shows, together
 		void Publish()
 		{
+			PublishStatus();
 			auto all = std::make_shared<Render::Snapshot>();
 			const auto add = [&](const Body& b) {
 				if (!b.drawn)
@@ -2495,6 +2510,8 @@ namespace PCS::Scars
 	{
 		Rebuild();
 		Malus::Update(g_player.marks);
+		PublishStatus();
+		Remarks::Tick(g_player.marks);
 		if (g_others.empty())
 			return;
 		auto*       player = RE::PlayerCharacter::GetSingleton();

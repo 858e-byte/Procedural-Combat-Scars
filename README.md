@@ -14,6 +14,8 @@ Ce dépôt contient le **code source** du mod (GPL-3.0). Chaque version publiée
 - **Bêtes et monstres** : plaies à leur taille, sang dans la fourrure.
 - **Détail fin** calculé à l'affichage : grain des croûtes, fissures des brûlures, cristaux du givre.
 - **Soins** : potions, antidotes contre le poison des plaies, toiles de lin, miel et autres baumes. **Malus** à cocher.
+- **Les gens remarquent** une plaie fraîche, une brûlure, un visage balafré (texte, réglable).
+- **Animations** : conditions pour Open Animation Replacer (`PCS_Wound`, `PCS_Bandaged`, `PCS_Burned`, `PCS_Poisoned`), pour les mods d'animations de blessure.
 
 ## Requis
 SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou ses forks Bottled Shaders 2.0.14 à 2.0.17, Open Shaders 2.27, Rogue Shaders 1.5). Conseillés : Core Impact Framework, SKSE Menu Framework. Facultatifs : Procedural Armor Destruction, Spell Perk Item Distributor.

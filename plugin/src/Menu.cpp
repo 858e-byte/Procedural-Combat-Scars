@@ -386,6 +386,9 @@ namespace PCS::Menu
 			again = UI::SliderFloat(T("Healing speed", "Vitesse de guérison"), &s.healing, 0.0f, 20.0f, "x %.1f") || again;
 			UI::Checkbox(T("Healing potions and spells close open wounds", "Les potions et sorts de soin referment les plaies ouvertes"), &s.potions);
 			UI::Checkbox(T("Care from the inventory", "Se soigner depuis l'inventaire"), &s.fromBag);
+			UI::Checkbox(T("People remark on your wounds", "Les gens remarquent tes blessures"), &s.remarks);
+			if (s.remarks)
+				UI::SliderFloat(T("Seconds between two remarks", "Secondes entre deux remarques"), &s.remarkGap, 20.0f, 600.0f, "%.0f");
 			UI::SeparatorText(T("Look", "Aspect"));
 			again = UI::SliderFloat(T("Relief", "Relief"), &s.relief, 0.0f, 3.0f, "%.2f") || again;
 			const char* fine[]{ T("Coarse", "Grossier"), T("Fine", "Fin"), T("Finest (much video memory)", "Très fin (beaucoup de mémoire vidéo)") };
