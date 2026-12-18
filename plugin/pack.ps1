@@ -10,6 +10,7 @@ Copy-Item "$root\shaders\PCS\Scars.hlsli", "$root\shaders\PCS\Bake_vs.cso", "$ro
 # 16/12 (0.9.22): no source in the zip: it is on the git repository (SOURCE.txt says where)
 Copy-Item "$root\data\ProceduralCombatScars_DISTR.ini" "$stage\"
 Copy-Item "$root\LICENSE.txt", "$root\THIRD_PARTY.txt", "$root\SOURCE.txt" "$stage\"  # 16/12: the test plan stays on this machine
+Copy-Item "$root\README_GRUDGEBORN.txt", "$root\src\CombatScarsAPI.h" "$stage\"  # the API's header and what to check
 $zip = "$root\dist\ProceduralCombatScars_${ver}_grudgeborn.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path "$stage\*" -DestinationPath $zip
