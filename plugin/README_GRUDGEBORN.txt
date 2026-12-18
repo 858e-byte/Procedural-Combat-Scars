@@ -43,5 +43,5 @@ Please send the log and a few screenshots if something does not work.
 
 Source
 ------
-The mod's source (GPL-3.0-or-later) is on https://github.com/858e-byte/Procedural-Combat-Scars ; the source of this
-test build (the same, plus the API) is available from the author on request.
+The source of this test build (GPL-3.0-or-later; the same as the Nexus release, plus the API) is on
+https://github.com/858e-byte/Test-build . The mod as published on Nexus: https://github.com/858e-byte/Procedural-Combat-Scars
