@@ -18,7 +18,9 @@ Ce dépôt contient le **code source** du mod (GPL-3.0). Chaque version publiée
 ## Requis
 SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou ses forks Bottled Shaders 2.0.14 à 2.0.17, Open Shaders 2.27, Rogue Shaders 1.5). Conseillés : Core Impact Framework, SKSE Menu Framework. Facultatifs : Procedural Armor Destruction, Spell Perk Item Distributor.
 
-**Installer** : avec un gestionnaire de mods, puis **vider le cache de shaders de Community Shaders** et relancer le jeu.
+**Installer** : avec un gestionnaire de mods, puis **vider le cache de shaders de Community Shaders** et relancer le jeu. Avec **Open Shaders**, le vider depuis son menu en jeu (sinon il prend ses shaders précompilés, sans les cicatrices) et désactiver « Enable Async ».
+
+**ENB** : seul, il ne suffit pas (ses shaders travaillent sur l'image finale) ; il faut Community Shaders ou un de ses forks.
 
 ## Dans ce dépôt
 | Dossier | Contenu |
