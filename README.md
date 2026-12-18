@@ -31,6 +31,7 @@ SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou ses forks Bo
 | `plugin/shaders/PCS` | la peinture des plaies (`Bake.hlsl`) et leur lecture dans le jeu (`Scars.hlsli`) |
 | `plugin/data` | INI, liste des soins, fichier SPID |
 | `extern` | en-têtes publics de SKSE Menu Framework et de Core Impact Framework |
+| `plugin/voices` | les remarques des gens (`lines.tsv`) et le générateur de l'add-on de voix optionnel (`gen`, Mutagen) |
 
 Construire : voir [BUILD.md](BUILD.md).
 

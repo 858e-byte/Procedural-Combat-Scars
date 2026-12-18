@@ -1,0 +1,23 @@
+# Procedural Combat Scars - what people say about the player's wounds (Remarks.cpp). One line a row: kind<TAB>English<TAB>French.
+# gen\Program.cs makes from it the voice add-on's plugin (one topic a line, in this order) and src\RemarkLines.h. A new line goes at the END
+# of the file, whatever its kind: the order is the topics' FormIDs, and the voices are named by them. French: without gender (the player may be anyone).
+fresh	You're bleeding. You should see a healer.	Tu saignes. Tu devrais voir un guérisseur.
+fresh	That wound looks fresh. Don't let it fester.	Cette plaie a l'air fraîche. Ne la laisse pas s'infecter.
+fresh	By the gods, what happened to you?	Par les dieux, que t'est-il arrivé ?
+fresh	You'll want to bind that before it gets worse.	Tu devrais bander ça avant que ça empire.
+burn	Those burns... a dragon, or a mage?	Ces brûlures... un dragon, ou un mage ?
+burn	Smells like scorched skin. Put some salve on that.	Ça sent la peau brûlée. Mets un baume là-dessus.
+burn	Got too close to the fire, did you?	Trop près du feu, hein ?
+poison	Your veins look black. Poison? Find an antidote.	Tes veines sont noires. Du poison ? Trouve un antidote.
+poison	That's venom in that wound. Don't wait.	C'est du venin, dans cette plaie. N'attends pas.
+bandage	Keep that dressing clean.	Garde ce pansement propre.
+bandage	Rough day?	Dure journée ?
+bandage	Someone patched you up. Good.	Quelqu'un s'est occupé de ta blessure. Tant mieux.
+face	That's quite a scar. Bet there's a story behind it.	Sacrée cicatrice. Il y a une histoire derrière, je parie.
+face	Whoever gave you that scar, I hope they look worse.	J'espère que celui qui t'a fait cette cicatrice est en pire état.
+face	That face has seen a few fights.	Ce visage a connu quelques combats.
+veteran	You've got more scars than a sabre cat.	Tu as plus de cicatrices qu'un tigre à dents de sabre.
+veteran	Someone who's seen a lot of battles, I see.	Quelqu'un qui a vu bien des batailles, à ce que je vois.
+reply	Hush, don't stare.	Chut, ne fixe pas comme ça.
+reply	Leave it be. Not our business.	Laisse. Ce ne sont pas nos affaires.
+reply	Mind your tongue.	Tiens ta langue.

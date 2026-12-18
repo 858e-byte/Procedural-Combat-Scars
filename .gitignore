@@ -31,3 +31,10 @@ plugin/work/
 apercu/
 plugin/tools/*
 !plugin/tools/bake_shader.ps1
+
+# voice add-on: built plugin, voices and the local launcher (paths of this PC) stay here
+plugin/voices/out/
+plugin/voices/local/
+plugin/voices/lines_voice.tsv
+plugin/voices/gen/bin/
+plugin/voices/gen/obj/
