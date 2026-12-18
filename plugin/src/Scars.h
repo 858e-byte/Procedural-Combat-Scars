@@ -69,6 +69,7 @@ namespace PCS::Scars
 	std::uint32_t Worst(bool a_balm);                                   // the one that needs a bandage, or a balm, the most; 0: none
 	int           Treat(std::uint32_t a_id, bool a_balm, float a_power);  // 0 not possible, 1 done, 2 done and the mark is gone
 	void          Close(float a_points);                                // a potion, a healing spell
+	int           Antidote();                                           // 0.9.26: a cure for poison: its wounds' fever goes, their veins pale
 
 	struct View  // for the menu (any thread)
 	{

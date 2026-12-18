@@ -245,6 +245,18 @@ namespace PCS::Care
 					return RE::BSEventNotifyControl::kContinue;
 				auto* effect = RE::TESForm::LookupByID<RE::EffectSetting>(a_event->magicEffect);
 				using E = RE::EffectArchetypes::ArchetypeID;
+				if (effect && effect->data.archetype == E::kCurePoison) {  // 0.9.26: an antidote: on the poison in the wounds
+					SKSE::GetTaskInterface()->AddTask([]() {
+						static std::chrono::steady_clock::time_point last{};
+						const auto                                   now = std::chrono::steady_clock::now();
+						if (now - last < 1500ms)
+							return;
+						last = now;
+						if (Scars::Antidote() > 0)
+							Tell(T("The poison leaves your wounds", "Le poison quitte tes plaies"));
+					});
+					return RE::BSEventNotifyControl::kContinue;
+				}
 				if (!effect || effect->IsHostile() || effect->IsDetrimental() || effect->data.primaryAV != RE::ActorValue::kHealth || effect->data.archetype != E::kValueModifier)
 					return RE::BSEventNotifyControl::kContinue;
 				SKSE::GetTaskInterface()->AddTask([what = a_event->magicEffect]() {

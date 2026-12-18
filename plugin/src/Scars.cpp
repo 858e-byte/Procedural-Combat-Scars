@@ -2099,6 +2099,27 @@ namespace PCS::Scars
 			Rebuild();
 	}
 
+	// 0.9.26: a cure for poison (the game's potions, an antidote, a poultice: any effect that cures poison) on the poison in open wounds and
+	// scabs: most of their fever goes (Malus.h weighs a mark by what care has taken away) and their veins pale, as a balm would; an open one
+	// closes a little. A second cure finds them cured already. Healed ones are scars: nothing left to cure
+	int Antidote()
+	{
+		constexpr float kCured = 0.6f;
+		const auto&     set = Settings::Get();
+		int             n = 0;
+		for (auto& m : g_me->marks)
+			if (m.family == Magic::kVenom && m.age < 2.0f && m.care < kCured) {
+				m.care = kCured;
+				m.strength = (std::min)(m.strength, 1.0f - m.care);
+				Rules::Close(m, 150.0f, Today(), set.healing, set.realTime);
+				++n;
+			}
+		logger::info("care: a cure for poison, {} poisoned wound(s) cured", n);
+		if (n)
+			Rebuild();
+		return n;
+	}
+
 	void SetRealTime(bool a_real)
 	{
 		Settings::Get().realTime = a_real;
