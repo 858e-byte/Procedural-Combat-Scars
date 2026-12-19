@@ -6,6 +6,7 @@
 #include "Menu.h"
 
 #include "Care.h"
+#include "Dirt.h"
 #include "FormsRules.h"
 #include "MalusApply.h"
 #include "Render.h"
@@ -110,7 +111,7 @@ namespace PCS::Menu
 			}
 
 			UI::SeparatorText(T("More wounds (0.9.8)", "Nouvelles plaies (0.9.8)"));
-			for (std::uint32_t k = Rules::kMoreFirst; k < Rules::kMoreEnd; ++k) {
+			for (std::uint32_t k = Rules::kMoreFirst; k < Rules::kOldScars; ++k) {  // old scars are not a blow
 				if ((k - Rules::kMoreFirst) % 4)
 					UI::SameLine();
 				UI::PushID(static_cast<int>(600 + k));
@@ -230,6 +231,10 @@ namespace PCS::Menu
 				if (v.care > 0.0f) {
 					UI::SameLine();
 					UI::TextDisabled("(%s %.0f%%)", T("faded", "atténuée à"), v.care * 100.0f);
+				}
+				if (v.infection > 0.0f) {
+					UI::SameLine();
+					UI::TextDisabled("(%s %.1f%%)", T("infection, a day:", "infection, par jour :"), v.infection * 100.0f);
 				}
 				if (v.bandage != Rules::No::kFine)
 					UI::TextDisabled("%s: %s", T("Bandage", "Bandage"), Why(v.bandage));
@@ -365,6 +370,7 @@ namespace PCS::Menu
 			UI::SeparatorText(T("Maluses", "Malus"));
 			UI::Checkbox(T("Fresh wounds slow the body (open wounds and scabs)", "Les plaies fraîches gênent le corps (plaies ouvertes et croûtes)"), &s.malus);
 			UI::SliderFloat(T("Strength of the maluses", "Force des malus"), &s.malusStrength, 0.0f, 2.0f, "x %.2f");
+			UI::Checkbox(T("No sprint with an open, serious leg wound (a bandage helps, a deep one must close)", "Pas de sprint avec une plaie sérieuse ouverte à la jambe (un bandage aide, une profonde doit se refermer)"), &s.noSprint);
 			UI::TextDisabled("%s", T("Before removing the mod: untick, wait a second, then save", "Avant de retirer le mod : décoche, attends une seconde, puis sauvegarde"));
 			UI::SeparatorText(T("Spells", "Sorts"));
 			UI::Checkbox(T("Spells leave scars", "Les sorts laissent des cicatrices"), &s.magic);
@@ -384,11 +390,32 @@ namespace PCS::Menu
 			if (UI::RadioButton(T("Shortened: healed in about ten days", "Raccourcie : guérie en une dizaine de jours"), !s.realTime))
 				Do([]() { Scars::SetRealTime(false); });
 			again = UI::SliderFloat(T("Healing speed", "Vitesse de guérison"), &s.healing, 0.0f, 20.0f, "x %.1f") || again;
+			UI::Checkbox(T("No room left: small old scars melt into one patch", "Plus de place : les petites vieilles marques fondent en une seule zone"), &s.melt);
+			if (UI::Button(T("Melt the old ones now", "Fondre les vieilles maintenant"), UI::ImVec2{ 290.0f, 0.0f }))
+				Do([]() { Scars::MeltNow(); });
 			UI::Checkbox(T("Healing potions and spells close open wounds", "Les potions et sorts de soin referment les plaies ouvertes"), &s.potions);
 			UI::Checkbox(T("Care from the inventory", "Se soigner depuis l'inventaire"), &s.fromBag);
 			UI::Checkbox(T("People remark on your wounds", "Les gens remarquent tes blessures"), &s.remarks);
 			if (s.remarks)
 				UI::SliderFloat(T("Seconds between two remarks", "Secondes entre deux remarques"), &s.remarkGap, 20.0f, 600.0f, "%.0f");
+			if (Dirt::Here()) {  // 0.9.28: Dirt and Blood, Bathing in Skyrim
+				UI::SeparatorText(T("Dirt (Dirt and Blood, Bathing in Skyrim)", "Saleté (Dirt and Blood, Bathing in Skyrim)"));
+				UI::Checkbox(T("Dirty wounds heal half as fast, unless bandaged", "Les plaies sales guérissent deux fois moins vite, sauf bandées"), &s.dirtSlows);
+				UI::Checkbox(T("Serious wounds bloody the skin (Dirt and Blood)", "Les plaies sérieuses ensanglantent la peau (Dirt and Blood)"), &s.dirtBlood);
+			}
+			UI::SeparatorText(T("Infection", "Infection"));
+			UI::Checkbox(T("Wounds may get infected (a disease)", "Les plaies peuvent s'infecter (une maladie)"), &s.infects);
+			if (s.infects) {
+				UI::SliderFloat(T("Risk of infection", "Risque d'infection"), &s.infectStrength, 0.0f, 10.0f, "x %.1f");
+				UI::SliderFloat(T("Under a bandage", "Sous un bandage"), &s.infectBandaged, 0.0f, 1.0f, "x %.2f");
+				if (Dirt::Here())
+					UI::SliderFloat(T("On filthy skin", "Sur une peau très sale"), &s.infectFilthy, 1.0f, 10.0f, "x %.1f");
+				UI::SliderInt(T("Diseases at the same time, at most", "Maladies en même temps, au plus"), &s.infectMost, 1, 6);
+				UI::TextDisabled("%s", T("The risk a day of each kind of wound, serious and open. A light one: less; a deep or torn one: more; under a scab, after a balm: much less. Resistance to disease counts.",
+					"Le risque par jour de chaque type de plaie, sérieuse et ouverte. Légère : moins ; profonde ou arrachée : plus ; sous une croûte, après un baume : bien moins. La résistance aux maladies compte."));
+				for (int k = 0; k < Infection::kKinds; ++k)
+					UI::SliderFloat(T(Infection::kInfo[k].en, Infection::kInfo[k].fr), &s.infectRisk[k], 0.0f, 50.0f, "%.1f%%");
+			}
 			UI::SeparatorText(T("Look", "Aspect"));
 			again = UI::SliderFloat(T("Relief", "Relief"), &s.relief, 0.0f, 3.0f, "%.2f") || again;
 			const char* fine[]{ T("Coarse", "Grossier"), T("Fine", "Fin"), T("Finest (much video memory)", "Très fin (beaucoup de mémoire vidéo)") };

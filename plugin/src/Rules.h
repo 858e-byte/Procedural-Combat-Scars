@@ -53,6 +53,7 @@ namespace PCS::Rules
 		kFaceTorn,    // 0.9.14: a face torn: the cheek open to the teeth, the bone bare
 		// 0.9.8 (CATALOGUE_PLAIES.md, More.hlsli)
 		kSerrated = 40, kSlash, kGraze, kSnake, kSting, kWelt, kVeins, kKeloid, kStitched, kWedge, kAslant, kArrowGraze, kTalons, kWideBite, kSplashes, kSoulBurn, kIceSpike, kChain, kAcidRuns,
+		kOldScars,  // 0.9.29: old marks melted into one patch (Melt.h); deep: how many lines
 		kMoreEnd
 	};
 	inline constexpr std::uint32_t kMoreFirst = kSerrated;
@@ -62,7 +63,7 @@ namespace PCS::Rules
 	} kMoreNames[kMoreEnd - kMoreFirst]{ { "serrated cut", "coupure en dents de scie" }, { "slash", "estafilade" }, { "graze", "éraflure" }, { "snake bite", "morsure de serpent" },
 		{ "sting", "piqûre de dard" }, { "welt", "zébrure" }, { "poisoned veins", "veines empoisonnées" }, { "keloid", "chéloïde" }, { "stitched", "échelle de suture" },
 		{ "wedge", "entaille en coin" }, { "thrust aslant", "estoc de biais" }, { "arrow graze", "flèche rasante" }, { "talons", "griffes d'oiseau" }, { "wide bite", "morsure large" },
-		{ "splashes of fire", "éclaboussures de feu" }, { "soul burn", "brûlure d'âme" }, { "ice spike", "pic de glace" }, { "chain of lightning", "chapelet de foudre" }, { "acid runs", "coulures d'acide" } };
+		{ "splashes of fire", "éclaboussures de feu" }, { "soul burn", "brûlure d'âme" }, { "ice spike", "pic de glace" }, { "chain of lightning", "chapelet de foudre" }, { "acid runs", "coulures d'acide" }, { "old scars", "vieilles cicatrices" } };
 	inline bool IsMore(std::uint32_t a_shape) { return a_shape >= kMoreFirst && a_shape < kMoreEnd; }
 	enum Level : std::uint32_t
 	{

@@ -3,14 +3,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Scars.h"
 
+#include "Dirt.h"
 #include "FormsRules.h"
 #include "MalusApply.h"
+#include "Melt.h"
 #include "Oar.h"
 #include "Remarks.h"
 #include "Places.h"
 #include "Render.h"
 #include "SaveFormat.h"
 #include "Settings.h"
+#include "Sprint.h"
 
 #include <mutex>
 #include <optional>
@@ -693,6 +696,13 @@ namespace PCS::Scars
 			const bool other = g_me->id != 0;
 			if (g_me->marks.size() < (!other ? MostPlayer() : Group() == 1 ? kMostFollower : kMostOther))
 				return true;
+			// 0.9.29: small old marks near one another become one patch; on the player and followers, who are seen all along
+			if (const auto& set = Settings::Get(); set.melt && !g_beast && Group() <= 1)
+				if (const int freed = Melt::Once(g_me->marks, Today(), set.healing, set.realTime)) {
+					if (set.debugLog)
+						logger::info("  full: {} old marks melted into one patch ({:.0f} lines)", freed + 1, g_me->marks.back().deep);
+					return true;
+				}
 			// 0.9.15: someone else, full: a new wound always gets in (0.9.14's test: a follower with 16 marks, every one of 63 blows
 			// refused, "the scars there matter more", and none of the 16 seen: under her armour, or inside her mouth, a skin no longer
 			// read as one). First a mark shown on no skin at all, then the oldest; never one kept by choice
@@ -934,6 +944,7 @@ namespace PCS::Scars
 			w.part = Rules::PartAt(m.at, m.face, m.head != 0);
 			w.bandaged = m.rate > 1.01f;
 			w.care = m.care;
+			w.infection = Dirt::Risk(m);
 			w.bandage = Rules::MayBandage(m);
 			w.balm = Rules::MayBalm(m, Today());
 			w.skins = n;
@@ -1604,6 +1615,8 @@ namespace PCS::Scars
 		if (big)
 			lastBig = now;
 		g_me->marks.push_back(k);
+		if (!IsOther() && !a_s.test && !bruise)
+			Dirt::Bled(static_cast<int>(k.level));
 		constexpr const char* levels[]{ "light", "serious", "lasting" };
 		say(std::format("{}scar {} ({}), {}, {}, on '{}' at ({:.1f}, {:.1f}, {:.1f}), {:.1f} units long, {}{:.0f} degrees from the level by {}, found in {:.1f} ms (reading {:.1f})", a_s.extra ? "second wound, " : "", k.id, levels[k.level], Rules::kPartNames[Rules::PartAt(k.at, facing, body.head)].en, how, body.name, k.at.x, k.at.y, k.at.z, 2 * k.half,
 			stab ? "a stab, " : bruise ? "a bruise, " : !onFace.empty() ? onFace + ", " : !moreName.empty() ? moreName + ", " : "", AngleOf(k.way, k.face), axis,
@@ -2156,6 +2169,21 @@ namespace PCS::Scars
 		Tell(en[i], fr[i]);
 	}
 
+	void MeltNow()
+	{
+		const auto& set = Settings::Get();
+		int         freed = 0, patches = 0;
+		while (const int n = Melt::Once(g_me->marks, Today(), set.healing, set.realTime)) {
+			freed += n;
+			++patches;
+		}
+		logger::info("melted by hand: {} time(s), {} place(s) free, {} scar(s) now", patches, freed, g_me->marks.size());
+		if (!freed)
+			return Tell("No old marks near enough to melt", "Pas de vieilles marques assez proches à fondre");
+		Rebuild();
+		Tell("Old marks melted", "Vieilles marques fondues");
+	}
+
 	void Remove(std::uint32_t a_id)
 	{
 		const auto n = std::erase_if(g_me->marks, [&](const Skin::Mark& m) { return !a_id || m.id == a_id; });
@@ -2493,6 +2521,7 @@ namespace PCS::Scars
 	void Forget()
 	{
 		Malus::Reset();
+		Dirt::Forget();
 		g_others.clear();
 		g_player.bare.reset();  // perhaps someone else
 		Clear();
@@ -2508,8 +2537,10 @@ namespace PCS::Scars
 	// about once a second: the player, then a few of the others, in turn
 	void Tick()
 	{
+		Dirt::Tick(g_player.marks);  // 0.9.28
 		Rebuild();
 		Malus::Update(g_player.marks);
+		Sprint::Update(g_player.marks);
 		PublishStatus();
 		Remarks::Tick(g_player.marks);
 		if (g_others.empty())

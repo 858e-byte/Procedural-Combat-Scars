@@ -47,23 +47,30 @@ namespace PCS::Oar
 			}
 		}
 
-		// "legs", "Legs", "leg", "" (anywhere)...: the part told in the editor
+		// "legs", "Legs", "leg", "left leg", "" (anywhere)...: the part told in the editor
 		int PartNamed(std::string a_text)
 		{
 			std::erase_if(a_text, [](unsigned char c) { return std::isspace(c); });
 			std::ranges::transform(a_text, a_text.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 			if (a_text.empty() || a_text == "any" || a_text == "anywhere" || a_text == "all" || a_text == "body")
 				return Rules::kAnywhere;
-			constexpr std::pair<const char*, int> names[]{ { "head", Rules::kHead }, { "face", Rules::kHead }, { "arm", Rules::kArms },
-				{ "hand", Rules::kHands }, { "torso", Rules::kTorso }, { "chest", Rules::kTorso }, { "belly", Rules::kTorso },
+			int side = 0;
+			for (auto& [word, n] : { std::pair{ "left"sv, static_cast<int>(Fine::kPlaces) }, std::pair{ "right"sv, 2 * static_cast<int>(Fine::kPlaces) } })
+				if (a_text.starts_with(word)) {
+					side = n;
+					a_text.erase(0, word.size());
+				}
+			constexpr std::pair<const char*, int> names[]{ { "wrist", Fine::kWrist }, { "elbow", Fine::kElbow }, { "forearm", Fine::kElbow }, { "shoulder", Fine::kShoulder }, { "upperarm", Fine::kShoulder },
+				{ "thigh", Fine::kThigh }, { "knee", Fine::kShin }, { "shin", Fine::kShin }, { "calf", Fine::kShin }, { "rib", Fine::kRibs }, { "belly", Fine::kBelly }, { "face", Fine::kFace }, { "skull", Fine::kSkull }, { "forehead", Fine::kSkull },
+				{ "head", Rules::kHead }, { "arm", Rules::kArms }, { "hand", Rules::kHands }, { "torso", Rules::kTorso }, { "chest", Rules::kTorso },
 				{ "back", Rules::kBack }, { "leg", Rules::kLegs }, { "foot", Rules::kFeet }, { "feet", Rules::kFeet } };
 			for (auto& [n, p] : names)
 				if (a_text.starts_with(n))
-					return p;
+					return p + side;
 			return -1;  // not understood: never true
 		}
 
-		const char* kPartHelp = "Part of the body: any, head, arms, hands, torso, back, legs or feet.";
+		const char* kPartHelp = "Part of the body: any, head, arms, hands, torso, back, legs or feet. More finely: wrist, elbow, shoulder, thigh, shin, ribs, belly, face, skull. \"left arm\", \"right leg\"...: that side only.";
 
 		std::string Told(const Summary& s)
 		{
@@ -73,8 +80,13 @@ namespace PCS::Oar
 				const auto& x = s[p];
 				if (!x.unhealed && !x.bandaged)
 					continue;
-				out += std::format("{}{}: {}{}{}{}{}", out.empty() ? "" : "; ", names[p], x.open ? std::format("open {}", x.open - 1) : x.unhealed ? std::format("scab {}", x.unhealed - 1) : "",
-					x.bandaged ? " bandaged" : "", x.burned ? " burned" : "", x.poisoned ? " poisoned" : "", "");
+				const auto on = [&](int a_side) { return s[p + a_side * Fine::kPlaces].unhealed || s[p + a_side * Fine::kPlaces].bandaged; };
+				out += std::format("{}{}{}: {}{}{}{}", out.empty() ? "" : "; ", on(1) == on(2) ? "" : on(1) ? "left " : "right ", names[p], x.open ? std::format("open {}", x.open - 1) : x.unhealed ? std::format("scab {}", x.unhealed - 1) : "",
+					x.bandaged ? " bandaged" : "", x.burned ? " burned" : "", x.poisoned ? " poisoned" : "");
+			}
+			if (s.worstSide) {
+				constexpr const char* fine[]{ "wrist", "elbow", "shoulder", "thigh", "shin", "ribs", "belly", "face", "skull" };
+				out += std::format("; worst: {} {}", s.worstSide == 1 ? "left" : "right", s.worstPlace ? fine[s.worstPlace - Rules::kParts] : names[s.worstPart]);
 			}
 			return out.empty() ? "no unhealed wound" : out;
 		}
@@ -216,6 +228,41 @@ namespace PCS::Oar
 			Conditions::ITextConditionComponent* _part = nullptr;
 		};
 
+		// 0.9.32: one pose at a time: that of the wound that hurts the most
+		class Worst : public Base
+		{
+		public:
+			static constexpr std::string_view CONDITION_NAME = "PCS_Worst"sv;
+			Worst()
+			{
+				_part = AddPart();
+				_least = static_cast<Conditions::INumericConditionComponent*>(AddBaseComponent(Conditions::ConditionComponentType::kNumeric, "Minimum severity",
+					"1: serious or worse, 2: deep."));
+			}
+			[[nodiscard]] REL::Version GetRequiredVersion() const override { return { 0, 9, 32 }; }
+			[[nodiscard]] RE::BSString GetName() const override { return CONDITION_NAME.data(); }
+			[[nodiscard]] RE::BSString GetDescription() const override
+			{
+				return "Procedural Combat Scars: true if the open wound that hurts the actor the most (serious or worse) is on that part of the body.";
+			}
+
+		protected:
+			bool EvaluateImpl(RE::TESObjectREFR* a_refr, RE::hkbClipGenerator*, void*) const override
+			{
+				const auto  all = Now();
+				const auto* s = Find(all.get(), a_refr);
+				const int   p = _part ? PartNamed(_part->GetTextValue().c_str()) : Rules::kAnywhere;
+				if (!s || p < 0 || !s->worstSide || static_cast<float>(s->worstLevel) + 0.001f < (_least ? _least->GetNumericValue(a_refr) : 0.0f))
+					return false;
+				const int place = p % Fine::kPlaces, side = p / Fine::kPlaces;
+				return (place == Rules::kAnywhere || place == s->worstPart || place == s->worstPlace) && (!side || side == s->worstSide);
+			}
+
+		private:
+			Conditions::ITextConditionComponent*    _part = nullptr;
+			Conditions::INumericConditionComponent* _least = nullptr;
+		};
+
 		template <class T>
 		void Add()
 		{
@@ -239,8 +286,9 @@ namespace PCS::Oar
 			if (m.age >= 2.0f || m.strength <= 0.0f || Rules::IsBruise(m))
 				continue;
 			const int  part = std::clamp(Rules::PartAt(m.at, m.face, m.head != 0), 1, 7);
+			const int  fine = Fine::Of(m), side = Fine::Side(m) * Fine::kPlaces;
 			const auto level = static_cast<std::uint8_t>(1 + (std::min)(m.level, 2u));
-			for (const int p : { part, static_cast<int>(Rules::kAnywhere) }) {
+			for (const int p : { part, part + side, fine, fine ? fine + side : 0, static_cast<int>(Rules::kAnywhere) }) {  // no finer place: anywhere, told already
 				auto& x = s[p];
 				x.unhealed = (std::max)(x.unhealed, level);
 				if (m.age < 1.0f)
@@ -252,6 +300,12 @@ namespace PCS::Oar
 				}
 				x.poisoned = x.poisoned || (m.family == Magic::kVenom && m.care < 0.59f);
 			}
+		}
+		if (const auto* w = Fine::Worst(a_marks)) {
+			s.worstPart = std::clamp(Rules::PartAt(w->at, w->face, w->head != 0), 1, 7);
+			s.worstPlace = Fine::Of(*w);
+			s.worstSide = Fine::Side(*w);
+			s.worstLevel = static_cast<int>((std::min)(w->level, 2u));
 		}
 		return s;
 	}
@@ -269,5 +323,6 @@ namespace PCS::Oar
 		Add<Bandaged>();
 		Add<Burned>();
 		Add<Poisoned>();
+		Add<Worst>();
 	}
 }

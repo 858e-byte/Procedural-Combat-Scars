@@ -58,6 +58,7 @@ namespace PCS::Scars
 	void SetAge(std::uint32_t a_id, float a_age);  // 0 fresh .. 3 healed; id 0: all
 	void SetRealTime(bool a_real);                 // the pace of healing
 	void Remove(std::uint32_t a_id);               // id 0: all
+	void MeltNow();                                // the menu's: every small old mark that can (Melt.h)
 	void Tick();                                   // about once a second
 	void Forget();                                 // a new game, a load: everyone's
 	void ForgetOthers();
@@ -82,6 +83,7 @@ namespace PCS::Scars
 		int           part = 0;  // Rules::Part
 		bool          bandaged = false;
 		float         care = 0;
+		float         infection = 0;  // 0.9.28: the risk a day
 		Rules::No     bandage = Rules::No::kFine, balm = Rules::No::kFine;
 		int           skins = 0;  // on how many skins it shows now
 	};

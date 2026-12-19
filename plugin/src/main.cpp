@@ -3,6 +3,12 @@
 // Licensed under the GNU General Public License, version 3 or (at your option) any later version.
 // This program comes WITHOUT ANY WARRANTY. See LICENSE.txt or <https://www.gnu.org/licenses/>.
 //
+// 0.9.32: the OAR conditions tell finer places (wrist, elbow, shoulder, thigh, shin, ribs, belly, face, skull) and the worst wound (PCS_Worst)
+// 0.9.31: no sprint on a badly wounded leg, if chosen (Sprint.h); a deep wound hurts until it closes, bandaged or not
+// 0.9.29: no room left: small old marks near one another melt into one patch of scarred skin (Melt.h)
+// 0.9.28: the OAR conditions tell the left side from the right ("left arm"); with Dirt and Blood or Bathing in Skyrim (Dirt.cpp): dirty
+// wounds heal slower, serious ones bloody the skin, washing cleans them; infections if chosen, by the
+// kind of wound (Infection.h), with a list of diseases that can be added to
 // 0.9.27: conditions for Open Animation Replacer (Oar.cpp: PCS_Wound, PCS_Bandaged, PCS_Burned, PCS_Poisoned), read from a summary the main
 // thread publishes; people near remark on the player's wounds, text only for now (Remarks.cpp)
 // 0.9.26: a cure for poison (any effect that cures it: the game's potions, an antidote, a poultice) takes most of the fever out of
@@ -11,12 +17,14 @@
 // Rules.h; they heal with the days of the game. 
 #include "Oar.h"
 #include "Care.h"
+#include "Dirt.h"
 #include "Hits.h"
 #include "Menu.h"
 #include "Render.h"
 #include "Scars.h"
 #include "Settings.h"
 #include "ShaderHook.h"
+#include "Sprint.h"
 
 #include <filesystem>
 
@@ -92,6 +100,8 @@ namespace
 				input->AddEventSink(InputSink::Get());
 			PCS::Hits::Connect();
 			PCS::Care::Connect();
+			PCS::Dirt::Connect();
+			PCS::Sprint::Install();
 			PCS::Menu::Register();
 			PCS::ShaderHook::LogSummary();
 			break;
@@ -118,7 +128,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	KeepLogs();
 	SKSE::Init(a_skse);
 	PCS::Settings::Get().Load();
-	logger::info("Procedural Combat Scars 0.9.27 loaded");
+	logger::info("Procedural Combat Scars 0.9.32 loaded");
 	PCS::ShaderHook::Install(false);  // again at kPostLoad if Community Shaders loads after us
 	SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
 	if (auto ser = SKSE::GetSerializationInterface()) {

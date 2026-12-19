@@ -13,12 +13,14 @@ Ce dépôt contient le **code source** du mod (GPL-3.0). Chaque version publiée
 - **Qui et où** : pour soi, ses suivants, les autres PNJ et les bêtes, à part.
 - **Bêtes et monstres** : plaies à leur taille, sang dans la fourrure.
 - **Détail fin** calculé à l'affichage : grain des croûtes, fissures des brûlures, cristaux du givre.
-- **Soins** : potions, antidotes contre le poison des plaies, toiles de lin, miel et autres baumes. **Malus** à cocher.
-- **Les gens remarquent** une plaie fraîche, une brûlure, un visage balafré (texte, réglable).
-- **Animations** : conditions pour Open Animation Replacer (`PCS_Wound`, `PCS_Bandaged`, `PCS_Burned`, `PCS_Poisoned`), pour les mods d'animations de blessure.
+- **Soins** : potions, antidotes contre le poison des plaies, toiles de lin, miel et autres baumes. **Malus** à cocher, et pas de sprint sur une jambe gravement blessée (à cocher).
+- **Vieilles cicatrices** : faute de place, les petites marques pâles et proches fondent en une seule zone.
+- **Infections** (à cocher) : un risque propre à chaque sorte de plaie. **Saleté et lavage** avec Dirt and Blood ou Bathing in Skyrim.
+- **Les gens remarquent** une plaie fraîche, une brûlure, un visage balafré (texte, ou voix par un add-on facultatif).
+- **Animations** (facultatif, avec Open Animation Replacer) : nos poses, où l'on tient la plaie qui fait le plus mal ; des patchs pour EVG Conditional Idles et Wounds Animations ; et des conditions pour les autres mods : `PCS_Wound`, `PCS_Bandaged`, `PCS_Burned`, `PCS_Poisoned`, `PCS_Worst`, avec l'endroit (« left wrist », « ribs »…).
 
 ## Requis
-SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou ses forks Bottled Shaders 2.0.14 à 2.0.17, Open Shaders 2.27, Rogue Shaders 1.5). Conseillés : Core Impact Framework, SKSE Menu Framework. Facultatifs : Procedural Armor Destruction, Spell Perk Item Distributor.
+SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou ses forks Bottled Shaders 2.0.14 à 2.0.17, Open Shaders 2.27, Rogue Shaders 1.5). Conseillés : Core Impact Framework, SKSE Menu Framework. Facultatifs : Open Animation Replacer, Procedural Armor Destruction, Spell Perk Item Distributor, Dirt and Blood ou Bathing in Skyrim, Immersive Diseases.
 
 **Installer** : avec un gestionnaire de mods, puis **vider le cache de shaders de Community Shaders** et relancer le jeu. Avec **Open Shaders**, le vider depuis son menu en jeu (sinon il prend ses shaders précompilés, sans les cicatrices) et désactiver « Enable Async ».
 
@@ -31,6 +33,7 @@ SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou ses forks Bo
 | `plugin/shaders/PCS` | la peinture des plaies (`Bake.hlsl`) et leur lecture dans le jeu (`Scars.hlsli`) |
 | `plugin/data` | INI, liste des soins, fichier SPID |
 | `extern` | en-têtes publics de SKSE Menu Framework et de Core Impact Framework |
+| `plugin/patches` | les réglages Open Animation Replacer des téléchargements d'animation (sans les clips) |
 | `plugin/voices` | les remarques des gens (`lines.tsv`) et le générateur de l'add-on de voix optionnel (`gen`, Mutagen) |
 
 Construire : voir [BUILD.md](BUILD.md).

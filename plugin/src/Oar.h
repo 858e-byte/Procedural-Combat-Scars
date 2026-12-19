@@ -7,6 +7,7 @@
 // publishes (Publish), never the marks themselves.
 #pragma once
 
+#include "Places2.h"
 #include "Skin.h"
 
 #include <array>
@@ -23,7 +24,12 @@ namespace PCS::Oar
 		std::uint8_t unhealed = 0;  // the same for an open wound or a scab
 		bool         bandaged = false, burned = false, burnedOpen = false, poisoned = false;
 	};
-	using Summary = std::array<Part, 8>;
+	// the part or the finer place (0.9.32), + kPlaces on the left side only, + twice that on the right side only (0.9.28)
+	struct Summary : std::array<Part, Fine::kPlaces * Fine::kSides>
+	{
+		// 0.9.32: where the wound that hurts the most is: its part, its finer place (0: none), its side (1 left, 2 right; 0: no such wound)
+		int worstPart = 0, worstPlace = 0, worstSide = 0, worstLevel = 0;
+	};
 
 	Summary Of(const std::vector<Skin::Mark>& a_marks);                     // main thread
 	void    Publish(std::unordered_map<RE::FormID, Summary>&& a_everyone);  // main thread: the player is 0x14

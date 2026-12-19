@@ -77,7 +77,7 @@ namespace PCS::Remarks
 				const int part = Rules::PartAt(m.at, m.face, m.head != 0);
 				if (!Shows(a_player, part))
 					continue;
-				++seen;
+				seen += m.chop == Rules::kOldScars ? static_cast<int>(m.deep) : 1;  // a patch stands for all it took in
 				const bool burn = m.family == Magic::kFire || m.family == Magic::kColdfire || m.family == Magic::kLava || m.family == Magic::kSun || m.family == Magic::kScald;
 				if (m.age < 0.5f && m.level >= Rules::kSerious && m.rate <= 1.01f)
 					has[kFresh] = true;
