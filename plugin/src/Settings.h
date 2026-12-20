@@ -4,6 +4,7 @@
 #pragma once
 
 #include "Infection.h"
+#include "Kin.h"
 
 namespace PCS
 {
@@ -25,6 +26,10 @@ namespace PCS
 		bool  realTime = true;     // healing takes the days it takes in life; false: shortened
 		bool  melt = true;         // 0.9.29: no room left: small old marks near one another become one patch (Melt.h)
 		int   permanent = 1;       // 0 never, 1 by the wound, 2 always
+		// 0.9.39: vampires and werewolves (Kin.h)
+		bool      kin = true;
+		bool      kinOthers = true;                  // the others too, not only the player
+		Kin::Gift vampire{ 4.0f, 0.25f }, werewolf{ 6.0f, 0.15f };
 		bool  armour = true;       // an armour on the way stops it (a hole in it lets it through)
 		float bladeReach = 20.0f;  // the skin nearest to the weapon is struck when it is that near (units); 0: at random, as in 0.9.0
 		int   most = 96;           // scars on the player at most (16 to 128); a person has 16
@@ -39,6 +44,7 @@ namespace PCS
 		bool  clothInHand = true;  // 0.9.34: a roll of cloth in the hand while a bandage is put on, taken off (with our poses)
 		bool  remarks = true;      // 0.9.27: people near remark on the player's wounds (text)
 		float remarkGap = 90.0f;   // seconds between two remarks, at least
+		bool  mockery = true;      // 0.9.38: some mock, rivals are glad of it
 		// 0.9.28: with Dirt and Blood or Bathing in Skyrim only (Dirt.h)
 		bool  dirtSlows = true;     // a dirty, unbandaged wound heals half as fast
 		bool  dirtBlood = true;     // a serious wound bloodies the skin (Dirt and Blood)
@@ -109,6 +115,12 @@ namespace PCS
 			f("Healing", "bRealTime", realTime);
 			f("Healing", "iPermanent", permanent);
 			f("Healing", "bMeltOld", melt);
+			f("Supernatural", "bEnabled", kin);
+			f("Supernatural", "bOthers", kinOthers);
+			f("Supernatural", "fVampireSpeed", vampire.speed);
+			f("Supernatural", "fVampireScarsKept", vampire.keeps);
+			f("Supernatural", "fWerewolfSpeed", werewolf.speed);
+			f("Supernatural", "fWerewolfScarsKept", werewolf.keeps);
 			f("Care", "bPotionsClose", potions);
 			f("Care", "bFromInventory", fromBag);
 			f("Care", "iCareKey", careKey);
@@ -116,6 +128,7 @@ namespace PCS
 			f("Care", "bOthersTreat", othersTreat);
 			f("Remarks", "bEnabled", remarks);
 			f("Remarks", "fSecondsBetween", remarkGap);
+			f("Remarks", "bMockery", mockery);
 			f("Dirt", "bSlowHealing", dirtSlows);
 			f("Dirt", "bWoundsBleed", dirtBlood);
 			f("Infection", "bEnabled", infects);
@@ -172,6 +185,10 @@ namespace PCS
 			keep(gap, 0.0f, 600.0f, 0.3f);
 			keep(spread, 0.0f, 1.0f, 0.7f);
 			keep(healing, 0.0f, 20.0f, 1.0f);
+			keep(vampire.speed, 0.1f, 50.0f, 4.0f);
+			keep(vampire.keeps, 0.0f, 1.0f, 0.25f);
+			keep(werewolf.speed, 0.1f, 50.0f, 6.0f);
+			keep(werewolf.keeps, 0.0f, 1.0f, 0.15f);
 			keep(malusStrength, 0.0f, 2.0f, 1.0f);
 			keep(bladeReach, 0.0f, 60.0f, 20.0f);
 			keep(infectStrength, 0.0f, 10.0f, 1.0f);

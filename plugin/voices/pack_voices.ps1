@@ -1,27 +1,31 @@
 # Procedural Combat Scars - Voices: the optional add-on's zip (install with a mod manager, next to Procedural Combat Scars)
-# Needs: gen run (dotnet run -c Release in gen), then the voices made into out\ProceduralCombatScars - Voices\Sound\Voice.
-# Without voices it stops: the lines would be said with no sound.
+# Needs: gen run (dotnet run -c Release in gen), then the voices in out\ProceduralCombatScars - Voices\ProceduralCombatScars - Voices.bsa
+# (0.9.38: one archive for both plugins; each sound is stored once, the voice types that borrow it point at it).
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $ver = (Select-String -Path "$root\..\xmake.lua" -Pattern 'set_version\("([^"]+)"\)').Matches[0].Groups[1].Value
 $name = 'ProceduralCombatScars - Voices'
 $src = "$root\out\$name"
-if (-not (Test-Path "$src\$name.esp")) { throw "no plugin: run gen first" }
-$fuz = @(Get-ChildItem "$src\Sound\Voice" -Recurse -Filter *.fuz -ErrorAction SilentlyContinue)
-if ($fuz.Count -eq 0) { throw "no voice files yet: make the voices first" }
+$plugins = @(Get-ChildItem "$src\*.esp")
+if ($plugins.Count -eq 0) { throw "no plugin: run gen first" }
+# an archive older than the plugins: a line with a topic and no sound would be said in silence, with no text either
+if (-not (Test-Path "$src\$name.bsa")) { throw "no voice archive yet: make the voices first" }
+$lines = @(Get-Content "$root\lines.tsv" -Encoding UTF8 | Where-Object { $_ -and $_[0] -ne '#' }).Count
+if (($plugins | Measure-Object LastWriteTime -Maximum).Maximum -gt (Get-Item "$src\$name.bsa").LastWriteTime) { throw "the plugins are newer than the voices: make the voices again" }
 $stage = "$root\out\stage"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage | Out-Null
-Copy-Item "$src\$name.esp" $stage
+Copy-Item $plugins.FullName $stage
+Copy-Item "$src\$name.bsa" $stage
 Copy-Item -Recurse "$src\SEQ" $stage
-Copy-Item -Recurse "$src\Sound" $stage
 Copy-Item "$root\..\LICENSE.txt" $stage
 @"
 Procedural Combat Scars - Voices $ver (optional)
 
-The remarks people make about your wounds, voiced: their own voice type speaks, lips move, the game's subtitles show.
+The $lines remarks people make about your wounds, voiced in English: lips move, the game's subtitles show.
 Needs Procedural Combat Scars $ver or later. Without this add-on the same remarks show as text.
-One ESL plugin (no master), $($fuz.Count) voice files. 4 base voices; the other voice types borrow the nearest one.
+$($plugins.Count) light plugins (no master) and one archive. 4 base voices; the other voice types borrow the nearest one.
+Replaces the Voices add-on 0.9.27: remove that one first (its loose files are not needed any more).
 Source: https://github.com/858e-byte/Procedural-Combat-Scars (plugin\voices).
 "@ | Out-File "$stage\$name - README.txt" -Encoding utf8
 $zip = "$root\..\dist\ProceduralCombatScars_Voices_$ver.zip"

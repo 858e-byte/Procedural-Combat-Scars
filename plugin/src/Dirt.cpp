@@ -237,6 +237,12 @@ namespace PCS::Dirt
 
 	bool Here() { return g_hasBlood || g_hasBath; }
 
+	bool Foul()
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		return player && (Dirty(player) || (Settings::Get().infects && std::ranges::any_of(g_sick, [&](auto& s) { return player->HasSpell(s.spell); })));
+	}
+
 	void Forget()
 	{
 		g_day = -1.0f;
@@ -279,7 +285,7 @@ namespace PCS::Dirt
 			int n = 0;
 			for (auto& m : io_marks)
 				if (m.age < 1.0f && !Rules::IsBruise(m)) {
-					Rules::Close(m, 60.0f, today, set.healing, set.realTime);
+					Rules::Close(m, 60.0f, today, Scars::Pace(), set.realTime);
 					++n;
 				}
 			if (n) {
