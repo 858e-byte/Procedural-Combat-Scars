@@ -214,7 +214,7 @@ namespace PCS::Menu
 			if (UI::Button(T("Treat the worst one", "Soigner la pire"), UI::ImVec2{ 290.0f, 0.0f }))
 				Do([]() { Care::Worst(); });
 			UI::SameLine();
-			if (UI::Button(T("To try: take 2 bandages and 2 balms", "Pour essayer : prendre 2 bandages et 2 baumes"), UI::ImVec2{ 0.0f, 0.0f }))
+			if (UI::Button(T("To try: take 2 bandages, 2 balms, scissors", "Pour essayer : prendre 2 bandages, 2 baumes, des ciseaux"), UI::ImVec2{ 0.0f, 0.0f }))
 				Do([]() { Care::GiveForTest(); });
 			UI::TextDisabled("%s", T("A balm goes on a scab or a mark (not an open wound), once every half day of the game.", "Un baume se met sur une croûte ou une marque (pas sur une plaie ouverte), une fois par demi-journée de jeu."));
 
@@ -236,7 +236,10 @@ namespace PCS::Menu
 					UI::SameLine();
 					UI::TextDisabled("(%s %.1f%%)", T("infection, a day:", "infection, par jour :"), v.infection * 100.0f);
 				}
-				if (v.bandage != Rules::No::kFine)
+				if (v.unwrap) {  // 0.9.34
+					if (UI::Button(T("Take the bandage off", "Retirer le bandage"), UI::ImVec2{ 175.0f, 0.0f }))
+						Do([id = v.id]() { Care::Unwrap(id); });
+				} else if (v.bandage != Rules::No::kFine)
 					UI::TextDisabled("%s: %s", T("Bandage", "Bandage"), Why(v.bandage));
 				else if (!bandages)
 					UI::TextDisabled("%s", T("Bandage: you have none", "Bandage : tu n'en as pas"));
@@ -395,6 +398,8 @@ namespace PCS::Menu
 				Do([]() { Scars::MeltNow(); });
 			UI::Checkbox(T("Healing potions and spells close open wounds", "Les potions et sorts de soin referment les plaies ouvertes"), &s.potions);
 			UI::Checkbox(T("Care from the inventory", "Se soigner depuis l'inventaire"), &s.fromBag);
+			UI::Checkbox(T("Followers and people treat their own wounds (with the bandages and balms they carry)", "Suivants et PNJ soignent leurs plaies (avec les bandages et baumes qu'ils portent)"), &s.othersTreat);
+			UI::Checkbox(T("The cloth or the balm pot in the hand while treating (with the Poses add-on)", "Le tissu ou le pot de baume dans la main pendant les soins (avec l'add-on des poses)"), &s.clothInHand);
 			UI::Checkbox(T("People remark on your wounds", "Les gens remarquent tes blessures"), &s.remarks);
 			if (s.remarks)
 				UI::SliderFloat(T("Seconds between two remarks", "Secondes entre deux remarques"), &s.remarkGap, 20.0f, 600.0f, "%.0f");

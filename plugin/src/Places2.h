@@ -22,7 +22,9 @@ namespace PCS::Fine
 		kRibs,
 		kBelly,
 		kFace,
-		kSkull,
+		kSkull,                  // the forehead too
+		kNeck,                   // 0.9.33: a bitten neck had the hand on the face
+		kChest,                  // 0.9.33: the front, above the ribs
 		kPlaces
 	};
 	inline constexpr int kSides = 3;  // both, left, right: a place + kPlaces x its side
@@ -32,7 +34,10 @@ namespace PCS::Fine
 	// 0: no finer place there (the back)
 	inline int Of(const Skin::Mark& m)
 	{
-		switch (Rules::PartAt(m.at, m.face, m.head != 0)) {
+		const int part = Rules::PartAt(m.at, m.face, m.head != 0);
+		if ((part == Rules::kTorso || part == Rules::kBack) && m.at.z > 110.0f && std::fabs(m.at.x) < 7.0f)
+			return kNeck;
+		switch (part) {
 		case Rules::kHands:
 			return kWrist;
 		case Rules::kArms:
@@ -42,9 +47,12 @@ namespace PCS::Fine
 		case Rules::kFeet:
 			return kShin;
 		case Rules::kTorso:
-			return m.at.z > 84.0f ? kRibs : kBelly;
-		case Rules::kHead:
-			return m.face.y > 0.25f ? kFace : kSkull;  // by the way it faces: some heads have a rest pose of their own
+			return m.at.z > 93.0f && m.face.y > 0.4f ? kChest : m.at.z > 84.0f ? kRibs : kBelly;
+		case Rules::kHead: {
+			// from the head's bone: the eyes at 4, the chin at -4, the forehead from 6 up. Some heads are told from the ground instead
+			const float z = m.at.z > 60.0f ? m.at.z - 120.3f : m.at.z;
+			return z < -5.0f ? kNeck : z > 6.0f || m.face.y <= 0.25f ? kSkull : kFace;
+		}
 		default:
 			return 0;
 		}

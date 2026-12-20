@@ -3,6 +3,10 @@
 // Licensed under the GNU General Public License, version 3 or (at your option) any later version.
 // This program comes WITHOUT ANY WARRANTY. See LICENSE.txt or <https://www.gnu.org/licenses/>.
 //
+// 0.9.37: our own white roll of bandage in the hand, and what is held no longer drawn faded out
+// 0.9.36: the gesture of a balm, its pot in the hand
+// 0.9.34: a bandage can be taken off (menu, inventory), PCS_Treating: the gesture of it; the optional Care add-on's objects
+// 0.9.33: the neck and the chest told apart (the forehead is the skull's); the test button "poisoned veins" makes a poisoned wound
 // 0.9.32: the OAR conditions tell finer places (wrist, elbow, shoulder, thigh, shin, ribs, belly, face, skull) and the worst wound (PCS_Worst)
 // 0.9.31: no sprint on a badly wounded leg, if chosen (Sprint.h); a deep wound hurts until it closes, bandaged or not
 // 0.9.29: no room left: small old marks near one another melt into one patch of scarred skin (Melt.h)
@@ -128,7 +132,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	KeepLogs();
 	SKSE::Init(a_skse);
 	PCS::Settings::Get().Load();
-	logger::info("Procedural Combat Scars 0.9.32 loaded");
+	logger::info("Procedural Combat Scars 0.9.37 loaded");
 	PCS::ShaderHook::Install(false);  // again at kPostLoad if Community Shaders loads after us
 	SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
 	if (auto ser = SKSE::GetSerializationInterface()) {

@@ -7,7 +7,7 @@
 import json, sys, zipfile
 from pathlib import Path
 
-VERSION = '0.9.31'
+VERSION = '0.9.35'
 NEEDS = '0.9.28.0'  # the sides ("left arm")
 evg, wounds, out = map(Path, sys.argv[1:4])
 ANIMS = 'meshes/actors/character/animations'
@@ -81,8 +81,9 @@ arm = lambda s: hurting(1, *ARMS[s])
 trunk = hurting(1, 'torso', 'back')
 SETS = {  # folder: (conditions, interruptible)
     70: ([hurting(1, 'head'), chance(0.25)], False),              # concussion, an idle
-    72: ([hurting(2, 'head')], True),                             # broken skull, walking
-    73: ([hurting(2, 'head'), chance(0.20)], False),              # its idle
+    # 0.9.35: these two always hold the LEFT side of the head (measured): not for a wound on the right
+    72: ([hurting(2, 'left head')], True),                        # broken skull, walking
+    73: ([hurting(2, 'left head'), chance(0.20)], False),         # its idle
     76: ([trunk], True),                                            # wounded torso
     77: ([bandaged('torso', 'back'), no(trunk), chance(0.20)], False),  # treated
     80: ([hurting(2, 'torso', 'back')], True),                    # ribs and torso, the deepest
@@ -108,6 +109,7 @@ pack('Wounds Animations', files, '''Procedural Combat Scars - animation patches:
 Requires: Procedural Combat Scars 0.9.28 or later, Wounds Animations 1.1.1, Open Animation Replacer 2.3 or later. NOT with the mod "Wounds"
 (Wounds.esp): with it, these animations already follow its own injuries.
 Your character shows your open, serious wounds (head, torso and back, left arm, right arm, both).
+Walking with a deep head wound: the left side only, its animations always hold that side.
 A bandage eases a serious wound at once, it then shows now and then while standing; a deep one hurts until it has closed to a scab. The player only, as in the original.
 Wounds Animations has no set for wounded legs: the EVG Conditional Idles option covers them.
 Only OAR settings (user.json), no animation. Remove it at any time.

@@ -35,6 +35,8 @@ namespace PCS
 		bool  goreFace = true;     // on the face too, split ears included
 		bool  potions = true;      // potions and healing spells close the wounds
 		bool  fromBag = true;      // a bandage or a balm chosen in the inventory is put on
+		bool  othersTreat = true;  // 0.9.36: followers and people treat their own wounds, out of a fight, with what they carry
+		bool  clothInHand = true;  // 0.9.34: a roll of cloth in the hand while a bandage is put on, taken off (with our poses)
 		bool  remarks = true;      // 0.9.27: people near remark on the player's wounds (text)
 		float remarkGap = 90.0f;   // seconds between two remarks, at least
 		// 0.9.28: with Dirt and Blood or Bathing in Skyrim only (Dirt.h)
@@ -110,6 +112,8 @@ namespace PCS
 			f("Care", "bPotionsClose", potions);
 			f("Care", "bFromInventory", fromBag);
 			f("Care", "iCareKey", careKey);
+			f("Care", "bClothInHand", clothInHand);
+			f("Care", "bOthersTreat", othersTreat);
 			f("Remarks", "bEnabled", remarks);
 			f("Remarks", "fSecondsBetween", remarkGap);
 			f("Dirt", "bSlowHealing", dirtSlows);

@@ -73,6 +73,8 @@ namespace PCS::Skin
 		float                        care = 0;             // how much of it balms have taken away: 1 is all
 		float                        cared = kNotTold;     // the day of the last balm
 		float                        born = kNotTold;      // the day of the game it was made (before the first day for an old one)
+		// 0.9.34
+		std::uint32_t                eased = 0;            // 1: its bandage took one degree off; off while still open, it comes back
 	};
 
 	struct Placed  // what the shader needs

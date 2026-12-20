@@ -69,6 +69,10 @@ namespace PCS::Scars
 	// care (Care.cpp)
 	std::uint32_t Worst(bool a_balm);                                   // the one that needs a bandage, or a balm, the most; 0: none
 	int           Treat(std::uint32_t a_id, bool a_balm, float a_power);  // 0 not possible, 1 done, 2 done and the mark is gone
+	int           Unbandage(std::uint32_t a_id);                        // 0.9.34: 0 none there, 1 off a scab, 2 off an open wound. id 0: all of them
+	std::vector<RE::FormID> Wounded();                                  // 0.9.36: the others near with marks, people only
+	std::uint32_t WorstOf(RE::FormID a_who, bool a_balm);               // theirs that needs it: an open, serious wound for a bandage; a scab or a mark for a balm
+	int           TreatOther(RE::FormID a_who, std::uint32_t a_id, bool a_balm, float a_power);  // as Treat
 	void          Close(float a_points);                                // a potion, a healing spell
 	int           Antidote();                                           // 0.9.26: a cure for poison: its wounds' fever goes, their veins pale
 
@@ -81,7 +85,9 @@ namespace PCS::Scars
 		float         strength = 1;
 		float         age = 0;
 		int           part = 0;  // Rules::Part
+		int           side = 0;  // 0.9.34: 1 left, 2 right
 		bool          bandaged = false;
+		bool          unwrap = false;  // 0.9.34: its bandage can be taken off
 		float         care = 0;
 		float         infection = 0;  // 0.9.28: the risk a day
 		Rules::No     bandage = Rules::No::kFine, balm = Rules::No::kFine;

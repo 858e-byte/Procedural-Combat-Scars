@@ -33,5 +33,8 @@ namespace PCS::Oar
 
 	Summary Of(const std::vector<Skin::Mark>& a_marks);                     // main thread
 	void    Publish(std::unordered_map<RE::FormID, Summary>&& a_everyone);  // main thread: the player is 0x14
+	void    Treating(int a_what, const Skin::Mark& a_mark, RE::FormID a_who = 0x14);                 // 0.9.34, main thread: they put a bandage on it (1), take it off (2), a balm on it (3, 0.9.36)
+	void    Tick();                                                         // main thread, about once a second
+	void    Forget();                                                       // a load: no gesture goes on
 	void    Register();                                                     // kPostLoad: OAR reads its conditions after it
 }

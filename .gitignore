@@ -38,3 +38,8 @@ plugin/voices/local/
 plugin/voices/lines_voice.tsv
 plugin/voices/gen/bin/
 plugin/voices/gen/obj/
+
+# care add-on: the built plugin and the generator's output
+plugin/care/out/
+plugin/care/gen/bin/
+plugin/care/gen/obj/

@@ -626,11 +626,24 @@ namespace PCS::Rules
 	// a_power: 1 a plain cloth
 	inline void Bandage(Skin::Mark& io, float a_power, float a_today, float a_speed, bool a_real)
 	{
-		if (io.age < 1.0f && io.level > kLight)
+		io.eased = 0;
+		if (io.age < 1.0f && io.level > kLight) {
 			--io.level;
+			io.eased = 1;
+		}
 		if (io.age < 1.0f && (io.chop == kCut || io.chop == kChop || io.chop == kSerrated || io.chop == kWedge))
 			io.chop = kStitched;  // 0.9.8: closed while open: its stitches show, then a ladder of points on both sides
 		io.rate = std::clamp(1.0f + a_power, 1.2f, 4.0f);
+		SetBorn(io, a_today, a_speed, a_real);
+	}
+	// 0.9.34: the bandage taken off, to look at it. Still open: the degree it took off is back, and the wound hurts again; a scab keeps the good of it
+	inline bool MayUnbandage(const Skin::Mark& m) { return m.rate > 1.01f && m.age < 2.0f; }
+	inline void Unbandage(Skin::Mark& io, float a_today, float a_speed, bool a_real)
+	{
+		if (io.eased && io.age < 1.0f && io.level < kLasting)
+			++io.level;
+		io.eased = 0;
+		io.rate = 1.0f;
 		SetBorn(io, a_today, a_speed, a_real);
 	}
 	// true: nothing left of it

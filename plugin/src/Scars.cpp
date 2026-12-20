@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Scars.h"
 
+#include "Care.h"
 #include "Dirt.h"
 #include "FormsRules.h"
 #include "MalusApply.h"
@@ -942,7 +943,9 @@ namespace PCS::Scars
 			w.strength = m.strength;
 			w.age = m.age;
 			w.part = Rules::PartAt(m.at, m.face, m.head != 0);
+			w.side = Fine::Side(m);
 			w.bandaged = m.rate > 1.01f;
+			w.unwrap = Rules::MayUnbandage(m);
 			w.care = m.care;
 			w.infection = Dirt::Risk(m);
 			w.bandage = Rules::MayBandage(m);
@@ -1579,6 +1582,7 @@ namespace PCS::Scars
 				m.age = 0.0f;
 				m.born = Today();
 				m.rate = 1.0f;  // the bandage is off
+				m.eased = 0;
 				m.care = 0.0f;
 				m.strength = 1.0f;
 				last = now;
@@ -2006,6 +2010,9 @@ namespace PCS::Scars
 		s.in = s.toward * -1.0f;
 		const auto n = g_next;
 		Take(s);
+		if (a_kind == Rules::kVeins)  // 0.9.33: a poisoned wound too: its pose, its cure
+			if (const auto it = std::ranges::find(g_me->marks, n, &Skin::Mark::id); it != g_me->marks.end())
+				it->family = Magic::kVenom;
 		if (g_next == n)
 			Tell("No bare skin to strike", "Pas de peau nue à frapper");
 	}
@@ -2096,11 +2103,17 @@ namespace PCS::Scars
 		if (it == g_me->marks.end() || (a_balm ? Rules::MayBalm(*it, Today()) : Rules::MayBandage(*it)) != Rules::No::kFine)
 			return 0;
 		bool gone = false;
-		if (a_balm)
+		if (a_balm) {
 			gone = Rules::Balm(*it, a_power, Today());
+			Oar::Treating(3, *it, g_me->id ? g_me->id : 0x14);
+		}
 		else
+		{
 			Rules::Bandage(*it, a_power, Today(), set.healing, set.realTime);
-		logger::info("care: {} on scar {} (power {:.2f}): level {}, x{:.1f}, {:.0f}% taken away", a_balm ? "balm" : "bandage", a_id, a_power, it->level, it->rate, it->care * 100.0f);
+			Oar::Treating(1, *it, g_me->id ? g_me->id : 0x14);
+		}
+		if (!IsOther() || set.debugLog)
+			logger::info("care: {}{} on scar {} (power {:.2f}): level {}, x{:.1f}, {:.0f}% taken away", IsOther() ? std::format("{:08X}: ", g_me->id) : "", a_balm ? "balm" : "bandage", a_id, a_power, it->level, it->rate, it->care * 100.0f);
 		if (gone) {
 			g_me->marks.erase(it);
 			if (g_me->marks.empty()) {
@@ -2110,6 +2123,57 @@ namespace PCS::Scars
 		}
 		Rebuild();
 		return gone ? 2 : 1;
+	}
+
+	std::vector<RE::FormID> Wounded()
+	{
+		std::vector<RE::FormID> out;
+		for (auto& [id, b] : g_others)
+			if (!b.marks.empty() && b.drawn)
+				if (auto* a = RE::TESForm::LookupByID<RE::Actor>(id); a && !IsBeast(a))
+					out.push_back(id);
+		return out;
+	}
+
+	std::uint32_t WorstOf(RE::FormID a_who, bool a_balm)
+	{
+		const auto b = g_others.find(a_who);
+		if (b == g_others.end())
+			return 0;
+		const Skin::Mark* best = nullptr;
+		const auto        worse = [](const Skin::Mark& m) { return 10.0f * static_cast<float>(m.level) + (std::min)(m.half, 9.0f) - m.care; };
+		for (auto& m : b->second.marks) {
+			const bool fine = a_balm ? Rules::MayBalm(m, Today()) == Rules::No::kFine && !Rules::IsBruise(m) : m.age < 1.0f && m.level >= Rules::kSerious && Rules::MayBandage(m) == Rules::No::kFine;
+			if (fine && (!best || worse(m) > worse(*best)))
+				best = &m;
+		}
+		return best ? best->id : 0;
+	}
+
+	int TreatOther(RE::FormID a_who, std::uint32_t a_id, bool a_balm, float a_power)
+	{
+		if (!a_id || !g_others.contains(a_who))
+			return 0;
+		const Scope scope(a_who);
+		return Treat(a_id, a_balm, a_power);
+	}
+
+	int Unbandage(std::uint32_t a_id)
+	{
+		const auto& set = Settings::Get();
+		int         done = 0;
+		for (auto& m : g_me->marks) {
+			if ((a_id && m.id != a_id) || !Rules::MayUnbandage(m))
+				continue;
+			const auto was = m.level;
+			Rules::Unbandage(m, Today(), set.healing, set.realTime);
+			done = (std::max)(done, m.age < 1.0f ? 2 : 1);
+			Oar::Treating(2, m);
+			logger::info("care: bandage off scar {}: {}, level {} -> {}", m.id, m.age < 1.0f ? "still open" : "a scab", was, m.level);
+		}
+		if (done)
+			Rebuild();
+		return done;
 	}
 
 	void Close(float a_points)
@@ -2522,6 +2586,7 @@ namespace PCS::Scars
 	{
 		Malus::Reset();
 		Dirt::Forget();
+		Oar::Forget();
 		g_others.clear();
 		g_player.bare.reset();  // perhaps someone else
 		Clear();
@@ -2542,7 +2607,9 @@ namespace PCS::Scars
 		Malus::Update(g_player.marks);
 		Sprint::Update(g_player.marks);
 		PublishStatus();
+		Oar::Tick();
 		Remarks::Tick(g_player.marks);
+		Care::Others();
 		if (g_others.empty())
 			return;
 		auto*       player = RE::PlayerCharacter::GetSingleton();

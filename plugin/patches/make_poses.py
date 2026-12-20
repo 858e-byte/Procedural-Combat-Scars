@@ -6,7 +6,7 @@
 import json, sys, zipfile
 from pathlib import Path
 
-VERSION = '0.9.32'
+VERSION = '0.9.36'
 clips, out = map(Path, sys.argv[1:3])
 ROOT = 'meshes/actors/character/animations/OpenAnimationReplacer/ProceduralCombatScars'
 
@@ -33,7 +33,7 @@ often = lambda part: some('OR', pcs('PCS_Worst', part, 2), chance(0.45))
 limb = lambda side, *parts: some('OR', *[pcs('PCS_Wound', f'{side} {p}', 1) for p in parts])
 
 ONE = {'poignet': ('Wrist', 'wrist'), 'coude': ('Elbow', 'elbow'), 'epaule': ('Shoulder', 'shoulder'), 'cuisse': ('Thigh', 'thigh'), 'jambe': ('Lower leg', 'shin'),
-       'cotes': ('Ribs', 'ribs'), 'visage': ('Face', 'face')}
+       'cotes': ('Ribs', 'ribs'), 'visage': ('Face', 'face'), 'cou': ('Neck', 'neck'), 'poitrine': ('Chest', 'chest')}
 sets = []  # folder, clip, priority, conditions
 sets.append(('Both arms', 'bras2_D', 2000041030, [WHO, limb('left', 'arm', 'hand'), limb('right', 'arm', 'hand'), some('OR', pcs('PCS_Worst', 'arm', 1), pcs('PCS_Worst', 'hand', 1))]))
 sets.append(('Both legs', 'jambes2_D', 2000041031, [WHO, limb('left', 'leg', 'foot'), limb('right', 'leg', 'foot'), some('OR', pcs('PCS_Worst', 'leg', 1), pcs('PCS_Worst', 'foot', 1))]))
@@ -56,10 +56,26 @@ sets.append(('Bandage on the trunk', 'bandage_torse_D', 2000041040, [PLAYER, has
 sets.append(('Blood on the hand', 'sang_D', 2000041042, [WHO, pcs('PCS_Worst', 'torso', 1), chance(0.12)]))
 sets.append(('Poisoned', 'poison_D', 2000041043, [WHO, has('PCS_Poisoned', 'any'), chance(0.35)]))
 
+# 0.9.34: a bandage put on, taken off: once, over everything else (the mod tells when: PCS_Treating)
+def treats(action, *parts):
+    return [some('OR', *[has('PCS_Treating', p, Action={'value': float(action)}) for p in parts])]
+
+
+for action, clip, name in ((1, 'pose', 'Putting a bandage on'), (2, 'enleve', 'Taking a bandage off')):
+    for side, letter in (('left', 'G'), ('right', 'D')):
+        sets.append((f'{name} - {side} arm', f'{clip}_bras_{letter}', 2000041050, treats(action, f'{side} arm', f'{side} hand')))
+        sets.append((f'{name} - {side} leg', f'{clip}_jambe_{letter}', 2000041050, treats(action, f'{side} leg', f'{side} foot')))
+    sets.append((f'{name} - trunk', f'{clip}_torse_D', 2000041050, treats(action, 'torso', 'back')))
+    sets.append((f'{name} - head', f'{clip}_tete_D', 2000041050, treats(action, 'head')))
+
+for side, letter in (('left', 'G'), ('right', 'D')):  # 0.9.36: a balm: the pot in one hand, spread with the other
+    for clip, name, parts in (('bras', 'arm', ('arm', 'hand')), ('jambe', 'leg', ('leg', 'foot')), ('torse', 'trunk', ('torso', 'back')), ('tete', 'head', ('head',))):
+        sets.append((f'Spreading a balm - {side} {name}', f'baume_{clip}_{letter}', 2000041050, treats(3, *[f'{side} {p}' for p in parts])))
+
 path = out / f'ProceduralCombatScars_Poses_{VERSION}.zip'
 with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
     z.writestr(f'{ROOT}/config.json', json.dumps({'name': 'Procedural Combat Scars - Poses', 'author': 'nozarashi001',
-        'description': 'Standing poses by where the worst open wound is. Needs Procedural Combat Scars 0.9.32.'}, indent=4))
+        'description': 'Standing poses by where the worst open wound is. Needs Procedural Combat Scars 0.9.36.'}, indent=4))
     for folder, clip, priority, conditions in sets:
         for sex in ('male', 'female'):
             src = clips / sex / f'{clip}.hkx'
@@ -70,9 +86,10 @@ with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
     z.writestr('ProceduralCombatScars_Poses.txt', f'''Procedural Combat Scars - Poses {VERSION}
 
 Requires: Procedural Combat Scars {VERSION}, Open Animation Replacer 2.3 or later.
-Standing still, weapons away, you hold the wound that hurts the most: wrist, elbow, shoulder, ribs, belly, back, head, face, thigh, lower
+Standing still, weapons away, you hold the wound that hurts the most: wrist, elbow, shoulder, chest, ribs, belly, back, neck, head, face, thigh, lower
 leg, both arms, both legs. Deep wounds all the time, serious ones now and then; until a bandage eases it or it closes to a scab.
 Now and then: a bandage looked at and tightened, blood on the fingers, a burnt arm blown on, the sickness of a poison.
+A bandage put on or taken off, a balm spread: you do it, once, when the menu is closed (standing, weapons away).
 Others: their deep wounds only. Walking, running and fighting stay as they are: EVG Conditional Idles and Wounds Animations (with our
 patches) go on there. All poses are our own work. Remove it at any time.
 ''')

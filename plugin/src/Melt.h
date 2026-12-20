@@ -94,6 +94,7 @@ namespace PCS::Melt
 		p.family = -1;
 		p.place = 0;
 		p.rate = 1.0f;
+		p.eased = 0;
 		p.age = age;
 		p.care = std::clamp(1.0f - strength / lines, 0.0f, 0.7f);  // as pale as they were
 		p.strength = 1.0f - p.care;
