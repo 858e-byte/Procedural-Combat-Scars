@@ -16,7 +16,8 @@ Ce dépôt contient le **code source** du mod (GPL-3.0). Chaque version publiée
 - **Soins** : potions, antidotes contre le poison des plaies, toiles de lin, miel et autres baumes ; un bandage se retire (menu ou inventaire). Suivants et PNJ se soignent avec ce qu'ils portent. Add-on facultatif : bandages, baumes (cuisine, alchimie) et ciseaux à eux. **Malus** à cocher, et pas de sprint sur une jambe gravement blessée (à cocher).
 - **Vieilles cicatrices** : faute de place, les petites marques pâles et proches fondent en une seule zone.
 - **Infections** (à cocher) : un risque propre à chaque sorte de plaie. **Saleté et lavage** avec Dirt and Blood ou Bathing in Skyrim.
-- **Les gens remarquent** une plaie fraîche, une brûlure, un visage balafré (texte, ou voix par un add-on facultatif).
+- **Vampires et loups-garous** guérissent plus vite et gardent moins de cicatrices (réglable).
+- **Les gens en parlent** : 1 411 répliques, choisies selon la plaie, ce qui l'a faite, le lieu, leur métier, leur relation avec le joueur et leur caractère : certains se moquent, d'autres s'inquiètent (texte, ou voix anglaises par un add-on facultatif).
 - **Animations** (facultatif, avec Open Animation Replacer) : nos poses, où l'on tient la plaie qui fait le plus mal ; des patchs pour EVG Conditional Idles et Wounds Animations ; les gestes pour mettre et retirer un bandage, ou étaler un baume ; et des conditions pour les autres mods : `PCS_Treating`, `PCS_Wound`, `PCS_Bandaged`, `PCS_Burned`, `PCS_Poisoned`, `PCS_Worst`, avec l'endroit (« left wrist », « ribs »…).
 
 ## Requis
@@ -36,7 +37,7 @@ SKSE, Address Library, **Community Shaders** (1.x, 2.0.6, Lite ; ou ses forks Bo
 | `extern` | en-têtes publics de SKSE Menu Framework et de Core Impact Framework |
 | `plugin/care` | le générateur de l'add-on facultatif des soins : bandages, baumes, ciseaux (Mutagen) |
 | `plugin/patches` | les réglages Open Animation Replacer des téléchargements d'animation (sans les clips) |
-| `plugin/voices` | les remarques des gens (`lines.tsv`) et le générateur de l'add-on de voix optionnel (`gen`, Mutagen) |
+| `plugin/voices` | les remarques des gens et leurs conditions (`lines.tsv`), et le générateur de l'add-on de voix facultatif (`gen`, Mutagen) |
 
 Construire : voir [BUILD.md](BUILD.md).
 

@@ -3,6 +3,9 @@
 // Licensed under the GNU General Public License, version 3 or (at your option) any later version.
 // This program comes WITHOUT ANY WARRANTY. See LICENSE.txt or <https://www.gnu.org/licenses/>.
 //
+// 0.9.39: vampires are marked (their races are told as not playable); vampires and werewolves heal faster and keep fewer scars (Kin.h); the game's own
+// bodies and every head brought to the ground's height (Skin.h Lift); remarks on what struck, and conditions line by line
+// 0.9.38: people say much more, by the wound, who they are and what they are to the player (RemarkPick.h)
 // 0.9.37: our own white roll of bandage in the hand, and what is held no longer drawn faded out
 // 0.9.36: the gesture of a balm, its pot in the hand
 // 0.9.34: a bandage can be taken off (menu, inventory), PCS_Treating: the gesture of it; the optional Care add-on's objects
@@ -132,7 +135,10 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	KeepLogs();
 	SKSE::Init(a_skse);
 	PCS::Settings::Get().Load();
-	logger::info("Procedural Combat Scars 0.9.37 loaded");
+	{
+		const auto v = SKSE::PluginDeclaration::GetSingleton()->GetVersion();  // xmake.lua's: never told apart from the DLL's own again
+		logger::info("Procedural Combat Scars {}.{}.{} loaded", v.major(), v.minor(), v.patch());
+	}
 	PCS::ShaderHook::Install(false);  // again at kPostLoad if Community Shaders loads after us
 	SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
 	if (auto ser = SKSE::GetSerializationInterface()) {

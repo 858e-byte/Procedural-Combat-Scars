@@ -17,6 +17,7 @@ Windows, dans PowerShell, depuis le dossier `plugin`.
 | `python patches\make_poses.py <clips> dist` | add-on des poses, depuis le dossier de ses clips `.hkx` (pas dans le dépôt) |
 | `dotnet run -c Release` dans `care\gen`, puis `care\pack_care.ps1` | add-on des soins (.NET 10) |
 | `python models\make_roll.py <PyNifly> data` | notre rouleau de bande (`data\meshes\PCS`, `data\textures\PCS`) ; à relancer seulement s'il change |
-| `voices\pack_voices.ps1` | add-on des voix, depuis les fichiers de voix (pas dans le dépôt) |
+| `dotnet run -c Release -- --header` dans `voices\gen` | après un changement de `voices\lines.tsv` : refait `src\RemarkLines.h`, à compiler ensuite. Sans `--header` : aussi les plugins de l'add-on des voix (680 répliques chacun) |
+| `voices\pack_voices.ps1` | add-on des voix, depuis ses plugins et leur archive de sons (`.bsa`, pas dans le dépôt) |
 
 `Scars.hlsli` n'est pas compilé ici : le mod l'insère dans le `Lighting.hlsl` de Community Shaders, qui le compile en jeu.
