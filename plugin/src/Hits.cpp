@@ -314,6 +314,8 @@ namespace PCS::Hits
 			s.blade = a_t.blade;
 			s.hand = a_t.hand;
 			s.measured = std::string_view(a_t.how) == "measured";
+			s.by = a_t.attacker;
+			s.with = a_t.weapon;
 			s.sure = touch != Magic::kNone;
 			const char* how = a_t.how;
 			if (Settings::Get().debugLog)
@@ -442,6 +444,8 @@ namespace PCS::Hits
 					return;
 				Scars::Spell s;
 				s.cast.family = a_family;
+				s.by = a_by;
+				s.with = a_what;
 				s.who = a_on == 0x14 ? 0 : a_on;
 				float force = 0.0f;
 				bool  borne = false;  // by a weapon: its enchantment, or a poison on it

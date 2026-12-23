@@ -10,6 +10,7 @@
 //   49 a wedge (N5)             50 a thrust aslant (N6)           51 an arrow's graze (N7)  52 a bird's talons (N10)
 //   53 a wide bite (N11)        54 splashes of fire (N13)         55 a soul burn (N14)      56 an ice spike (N16)
 //   57 a chain of lightning (N17)  58 acid runs (N19)
+//   59 old scars melted into one patch (0.9.29, Melt.h): L and W its half sizes, S.w how many lines
 
 #ifndef PCS_MORE_HLSLI
 #define PCS_MORE_HLSLI
@@ -155,11 +156,18 @@ float PCS_More(float3 mp, float a_px, float4 P, float4 A, float4 N, float4 S)
 		const float dots = stitch * exp(-pow((abs(v) - (w + 0.38)) / 0.07, 2.0)) * lay, bar = stitch * smoothstep(w + 0.42, w + 0.30, abs(v)) * lay;
 		core = max(line_, dots);
 		PCS_Paint(float3(0.05, 0.04, 0.04), max(0.9 * bar * (1.0 - line_), 0.0) * (a0 + a1));    // black thread while it holds
+		// 0.9.41: seen when its bandage comes off: each hole a dark red point, a knot on one side, the lips red and a little swollen
+		const float knot = stitch * exp(-pow((v - (w + 0.46)) / 0.12, 2.0) - pow((k - 0.5) / 0.08, 2.0)) * lay;
+		const float holes = stitch * exp(-pow((abs(v) - (w + 0.38)) / 0.11, 2.0)) * lay;
+		PCS_Paint(float3(0.30, 0.05, 0.04), 0.90 * holes * (1.0 - knot) * (a0 + 0.7 * a1));
+		PCS_Paint(float3(0.04, 0.03, 0.03), 0.95 * knot * (a0 + a1));
+		PCS_Tint(float3(1.0, 0.74, 0.72), 0.45 * smoothstep(w + 0.9, w, abs(v)) * step(abs(u), L * 1.05) * lay * (a0 + 0.5 * a1));
 		PCS_Paint(float3(0.30, 0.06, 0.05), line_ * a0);
 		PCS_Paint(float3(0.26, 0.10, 0.08), line_ * a1);
 		PCS_Tint(float3(1.00, 0.68, 0.66), (line_ + dots) * a2);
 		PCS_Tint(float3(1.14, 1.10, 1.08), (0.8 * line_ + 0.9 * dots) * a3);
-		h = (-0.10 * line_ + 0.04 * bar) * a0 + (0.03 * line_ - 0.03 * dots) * (a2 + a3);
+		h = (-0.10 * line_ + 0.04 * bar + 0.05 * knot) * a0 + 0.04 * knot * a1 + (0.03 * line_ - 0.03 * dots) * (a2 + a3);
+		h += 0.05 * smoothstep(w + 0.9, w, abs(v)) * step(abs(u), L * 1.05) * lay * a0;
 	}
 	else [branch] if (kind == 49)  // ---- a wedge: an axe's V, one lip clean, the other crushed and bruised
 	{
@@ -313,6 +321,36 @@ float PCS_More(float3 mp, float a_px, float4 P, float4 A, float4 N, float4 S)
 		PCS_Tint(float3(1.00, 0.72, 0.68), area * a2);
 		PCS_Tint(float3(1.12, 1.08, 1.06), 0.7 * area * a3);
 		h = -0.10 * area * a0 + 0.04 * area * a1 - 0.03 * area * (a2 + a3);
+	}
+	else [branch] if (kind == 59)  // ---- old scars: short pale lines, crossed, as many as the marks it took in
+	{
+		const int count = (int)clamp(S.w + 0.5, 1.0, 14.0);
+		const float pink = a0 + a1 + a2;                                                         // the youngest of them still pink
+		float lines = 0.0, rims = 0.0;
+		[loop] for (int t = 0; t < count; ++t) {
+			const float3 q = float3(t * 1.7, S.y, 3.1);
+			const float  an = 6.2832 * (t * 0.381966 + 0.12 * PCS_Hash(q)), rr = sqrt((t + 0.5) / count) * 0.82;   // spread evenly, by the golden angle
+			const float2 at = float2(u, v) - float2(cos(an) * L, sin(an) * W) * rr;
+			const float  turn = 2.4 * (PCS_Hash(q + 1.3) - 0.5), c = cos(turn), sn = sin(turn);
+			const float  len = min(lerp(0.8, 3.0, PCS_Hash(q + 2.9)), 0.7 * max(L, W));
+			const float  lu = at.x * c + at.y * sn;
+			const float  lv = at.y * c - at.x * sn + 0.10 * (PCS_Noise(float3(lu * 1.1, S.y, t * 3.0)) - 0.5) * len - 0.03 * lu * lu;
+			const float  run = saturate(1.0 - pow(abs(lu) / len, 2.6));
+			const float  w = lerp(0.07, 0.17, PCS_Hash(q + 4.1)) * sqrt(run) * (0.7 + 0.6 * mid);
+			lines = max(lines, smoothstep(w + aa, w - aa, abs(lv)) * step(1e-4, run) * lerp(0.6, 1.0, PCS_Hash(q + 5.7)));
+			const float  edge = (abs(lv) - w * 1.25) / (0.08 + 0.28 * w + aa);
+			rims = max(rims, exp(-edge * edge) * run);
+		}
+		lines *= lay;
+		rims *= lay * (1.0 - lines);
+		const float worn = smoothstep(1.15, 0.35, length(float2(u / L, v / W)) + 0.5 * (mid - 0.5)) * lay;   // the skin between them, a little uneven
+		core = lines;
+		PCS_Tint(float3(1.06, 1.02, 1.00), 0.45 * worn * smoothstep(0.35, 0.65, fine));
+		PCS_Tint(float3(1.01, 0.70, 0.67), lines * (0.5 + 0.5 * grain) * pink);
+		PCS_Tint(float3(1.23, 1.205, 1.185), 0.72 * lines * a3);
+		PCS_Tint(float3(0.84, 0.79, 0.77), 0.45 * rims);
+		PCS_Gloss += 0.06 * lines;
+		h = 0.045 * lines - 0.025 * rims;
 	}
 	PCS_Core = max(PCS_Core, core);
 	return h;

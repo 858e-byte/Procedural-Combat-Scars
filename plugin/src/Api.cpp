@@ -39,7 +39,7 @@ namespace PCS::Api
 		class Interface final : public IVCombatScars1
 		{
 		public:
-			std::uint32_t GetVersion() const override { return 0x000919; }  // 0.9.25
+			std::uint32_t GetVersion() const override { return 0x000934; }  // 0.9.52
 
 			bool Keep(RE::Actor* a_actor, bool a_keep) override
 			{

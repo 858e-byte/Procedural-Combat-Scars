@@ -53,6 +53,7 @@ namespace PCS::Rules
 		kFaceTorn,    // 0.9.14: a face torn: the cheek open to the teeth, the bone bare
 		// 0.9.8 (CATALOGUE_PLAIES.md, More.hlsli)
 		kSerrated = 40, kSlash, kGraze, kSnake, kSting, kWelt, kVeins, kKeloid, kStitched, kWedge, kAslant, kArrowGraze, kTalons, kWideBite, kSplashes, kSoulBurn, kIceSpike, kChain, kAcidRuns,
+		kOldScars,  // 0.9.29: old marks melted into one patch (Melt.h); deep: how many lines
 		kMoreEnd
 	};
 	inline constexpr std::uint32_t kMoreFirst = kSerrated;
@@ -62,7 +63,7 @@ namespace PCS::Rules
 	} kMoreNames[kMoreEnd - kMoreFirst]{ { "serrated cut", "coupure en dents de scie" }, { "slash", "estafilade" }, { "graze", "éraflure" }, { "snake bite", "morsure de serpent" },
 		{ "sting", "piqûre de dard" }, { "welt", "zébrure" }, { "poisoned veins", "veines empoisonnées" }, { "keloid", "chéloïde" }, { "stitched", "échelle de suture" },
 		{ "wedge", "entaille en coin" }, { "thrust aslant", "estoc de biais" }, { "arrow graze", "flèche rasante" }, { "talons", "griffes d'oiseau" }, { "wide bite", "morsure large" },
-		{ "splashes of fire", "éclaboussures de feu" }, { "soul burn", "brûlure d'âme" }, { "ice spike", "pic de glace" }, { "chain of lightning", "chapelet de foudre" }, { "acid runs", "coulures d'acide" } };
+		{ "splashes of fire", "éclaboussures de feu" }, { "soul burn", "brûlure d'âme" }, { "ice spike", "pic de glace" }, { "chain of lightning", "chapelet de foudre" }, { "acid runs", "coulures d'acide" }, { "old scars", "vieilles cicatrices" } };
 	inline bool IsMore(std::uint32_t a_shape) { return a_shape >= kMoreFirst && a_shape < kMoreEnd; }
 	enum Level : std::uint32_t
 	{
@@ -227,7 +228,7 @@ namespace PCS::Rules
 		io.wide = std::clamp(io.wide * more, 0.36f, io.shape == kRakes ? 0.40f : 1.05f);
 	}
 
-	// ---- beasts: what each strikes with, by the name of its race (lower case; his 474 are in work\table\races.tsv)
+	// ---- beasts: what each strikes with, by the name of its race (lower case; 474 were read)
 	struct Beast
 	{
 		int   weapon;  // -1: too small to leave a scar
@@ -609,9 +610,37 @@ namespace PCS::Rules
 		kToday     // one balm every half day
 	};
 	inline bool IsBruise(const Skin::Mark& m) { return (m.chop == kCrush && m.wide < 0.01f) || (m.chop >= 100 && m.chop < 110); }  // 100 to 109: Plaies120's bruises
+	// 0.9.41: the wounds a blow can open again: those of a blade, claws, fangs, a point, a tear; not a bruise, a spell's zone, a drawn form
+	inline bool Reopens(std::uint32_t a_chop)
+	{
+		switch (a_chop) {
+		case kCut: case kChop: case kRakes: case kHole: case kFangs: case kSplit: case kGouge: case kFlap:
+		case kSerrated: case kSlash: case kGraze: case kStitched: case kWedge: case kAslant: case kArrowGraze: case kTalons: case kWideBite:
+			return true;
+		default:
+			return false;
+		}
+	}
+	// 0.9.41: a blow on a scab tears it open, whatever the way of it: struck within its length and its width (model units)
+	inline bool OnScab(const Skin::Mark& m, Skin::V3 a_at)
+	{
+		if (m.age < 0.8f || m.age >= 1.95f || !Reopens(m.chop))
+			return false;
+		const Skin::V3 d = a_at - m.at;
+		const float    along = Skin::Dot(d, m.way), t = std::clamp(along, -m.half, m.half);
+		return std::fabs(along) <= m.half + 1.0f && Skin::Len(d - m.way * t) <= m.wide + 1.2f;
+	}
+	// 0.9.41: a bandage gets dirty, a step a day: 0 clean, 3 foul (to be changed). Not told (put on before 0.9.41): clean
+	inline constexpr float kFoul = 3.0f;
+	inline float Soiled(const Skin::Mark& m, float a_today)
+	{
+		if (m.rate <= 1.01f || m.wrapped <= Skin::kNotTold * 0.5f || !std::isfinite(a_today))
+			return 0.0f;
+		return std::clamp(std::floor(a_today - m.wrapped), 0.0f, kFoul);
+	}
 	inline No   MayBandage(const Skin::Mark& m)
 	{
-		return IsBruise(m) ? No::kBruise : m.age >= 2.0f ? No::kClosed : m.rate > 1.01f ? No::kAlready : No::kFine;
+		return IsBruise(m) ? No::kBruise : m.age >= 2.0f ? No::kClosed : m.rate > 1.01f && m.soiled < kFoul ? No::kAlready : No::kFine;
 	}
 	inline No MayBalm(const Skin::Mark& m, float a_today)
 	{
@@ -625,11 +654,33 @@ namespace PCS::Rules
 	// a_power: 1 a plain cloth
 	inline void Bandage(Skin::Mark& io, float a_power, float a_today, float a_speed, bool a_real)
 	{
-		if (io.age < 1.0f && io.level > kLight)
+		io.wrapped = a_today;
+		io.soiled = 0;
+		if (io.rate > 1.01f) {  // 0.9.41: a clean one over a foul one: nothing more taken off, the new one's power
+			io.rate = std::clamp(1.0f + a_power, 1.2f, 4.0f);
+			SetBorn(io, a_today, a_speed, a_real);
+			return;
+		}
+		io.eased = 0;
+		if (io.age < 1.0f && io.level > kLight) {
 			--io.level;
+			io.eased = 1;
+		}
 		if (io.age < 1.0f && (io.chop == kCut || io.chop == kChop || io.chop == kSerrated || io.chop == kWedge))
 			io.chop = kStitched;  // 0.9.8: closed while open: its stitches show, then a ladder of points on both sides
 		io.rate = std::clamp(1.0f + a_power, 1.2f, 4.0f);
+		SetBorn(io, a_today, a_speed, a_real);
+	}
+	// 0.9.34: the bandage taken off, to look at it. Still open: the degree it took off is back, and the wound hurts again; a scab keeps the good of it
+	inline bool MayUnbandage(const Skin::Mark& m) { return m.rate > 1.01f && m.age < 2.0f; }
+	inline void Unbandage(Skin::Mark& io, float a_today, float a_speed, bool a_real)
+	{
+		if (io.eased && io.age < 1.0f && io.level < kLasting)
+			++io.level;
+		io.eased = 0;
+		io.rate = 1.0f;
+		io.wrapped = Skin::kNotTold;
+		io.soiled = 0;
 		SetBorn(io, a_today, a_speed, a_real);
 	}
 	// true: nothing left of it
@@ -653,5 +704,11 @@ namespace PCS::Rules
 	{
 		const float size = (std::min)(m.half, 20.0f);
 		return (m.fate == kKeep ? 100.0f : 0.0f) + (Stays(m.level, m.fate, a_permanent) ? 20.0f : 0.0f) + 4.0f * static_cast<float>(m.level) + 2.0f * m.strength + 0.15f * size - m.age - (IsBruise(m) ? 4.0f : 0.0f);
+	}
+
+	// 0.9.47: is that attacker strong enough to wound the player, when only those may ([Blows] bOnlyStrong)
+	inline bool Strong(bool a_boss, bool a_dragon, int a_level, int a_mine, int a_by)
+	{
+		return a_boss || a_dragon || a_level >= a_mine + a_by;
 	}
 }

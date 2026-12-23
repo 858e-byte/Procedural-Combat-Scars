@@ -32,6 +32,11 @@ namespace PCS::Render
 	// and kept up to date at each Paint
 	bool Ink(const std::shared_ptr<Bake::Target>& a_t);
 
+	// 0.9.45: the main thread asks for its next step, one a frame (Scars::Step); and tells the time it took, for the log's hitches
+	void SetStepTask(void (*a_task)());
+	void WantStep();
+	void Spent(double a_ms);
+
 	// about once a second the render thread queues this on the main thread (snapshot rebuilt: 3D reloads, unloads)
 	void SetRefreshTask(void (*a_task)());
 }

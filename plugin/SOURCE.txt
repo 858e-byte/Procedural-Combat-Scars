@@ -1,4 +1,4 @@
 Procedural Combat Scars - source code
 The full source code (GPL-3.0-or-later) is on the git repository:
-https://github.com/858e-byte/Test-build (this Grudgeborn test build, with the API)
-The mod as published on Nexus: https://github.com/858e-byte/Procedural-Combat-Scars
+https://github.com/858e-byte/Procedural-Combat-Scars
+This Grudgeborn test build, with the API: branch release/0.9.25-grudgeborn

@@ -3,6 +3,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $fxc = 'C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe'
 Set-Location "$root\shaders"
-& $fxc /nologo /O3 /T vs_5_0 /E vs /I . /Fo PCS\Bake_vs.cso PCS\Bake.hlsl; if ($LASTEXITCODE) { exit 1 }
-& $fxc /nologo /O3 /T ps_5_0 /E ps /I . /Fo PCS\Bake_ps.cso PCS\Bake.hlsl; if ($LASTEXITCODE) { exit 1 }
-& $fxc /nologo /O3 /T ps_5_0 /E slope /I . /Fo PCS\Bake_slope.cso PCS\Bake.hlsl; if ($LASTEXITCODE) { exit 1 }
+# 0.9.45: at once: two of them take a minute each
+$all = foreach ($p in @(('vs_5_0', 'vs'), ('ps_5_0', 'ps'), ('ps_5_0', 'aside'), ('ps_5_0', 'slope'))) {
+	Start-Process $fxc "/nologo /O3 /T $($p[0]) /E $($p[1]) /I . /Fo PCS\Bake_$($p[1]).cso PCS\Bake.hlsl" -NoNewWindow -PassThru | ForEach-Object { $null = $_.Handle; $_ }
+}
+$all | ForEach-Object { $_.WaitForExit() }
+if ($all | Where-Object { $_.ExitCode -ne 0 }) { exit 1 }
