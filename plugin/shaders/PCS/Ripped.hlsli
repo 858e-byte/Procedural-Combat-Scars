@@ -105,7 +105,7 @@ float PCS_Ripped(float3 mp, float a_px, float4 P, float4 A, float4 N, float4 S)
 	{
 		const float wet = PCS_Blood(mp, d, N.xyz, A.xyz, L * 1.2, S.y) * S.z;
 		const float smear = exp(-pow(max(e, 0.0) / 0.9, 2.0)) * smoothstep(0.40, 0.62, mid) * lay;
-		PCS_Paint(lerp(float3(0.26, 0.030, 0.026), float3(0.14, 0.020, 0.017), fine), max(0.92 * wet, 0.80 * smear) * a0);
+		PCS_Paint(lerp(float3(0.26, 0.030, 0.026), float3(0.14, 0.020, 0.017), fine), max(0.92 * wet, 0.80 * smear * PCS_Dry) * a0);
 	}
 	PCS_Paint(lerp(float3(0.20, 0.028, 0.025), float3(0.42, 0.10, 0.08), saturate(1.4 * band - 0.2)), in_ * a0);       // the raw bed
 	PCS_Paint(lerp(float3(0.88, 0.76, 0.50), float3(0.95, 0.86, 0.62), lob.z), 0.85 * fat * a0);                        // yellow fat, in lobes

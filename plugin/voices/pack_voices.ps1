@@ -24,8 +24,8 @@ Procedural Combat Scars - Voices $ver (optional)
 
 The $lines remarks people make about your wounds, voiced in English: lips move, the game's subtitles show.
 Needs Procedural Combat Scars $ver or later. Without this add-on the same remarks show as text.
-$($plugins.Count) light plugins (no master) and one archive. 4 base voices; the other voice types borrow the nearest one.
-Replaces the Voices add-on 0.9.27: remove that one first (its loose files are not needed any more).
+$($plugins.Count) light plugins (no master) and one archive. 4 base voices; enemies in a fight have 2 of their own, and Orcs, Khajiit and Argonians that of their race; the other voice types borrow the nearest one.
+Replaces the older Voices add-on. From 0.9.27: remove that one first (its loose files are not needed any more).
 Source: https://github.com/858e-byte/Procedural-Combat-Scars (plugin\voices).
 "@ | Out-File "$stage\$name - README.txt" -Encoding utf8
 $zip = "$root\..\dist\ProceduralCombatScars_Voices_$ver.zip"

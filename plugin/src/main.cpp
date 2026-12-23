@@ -25,9 +25,11 @@
 #include "Oar.h"
 #include "Care.h"
 #include "Dirt.h"
+#include "Gear.h"
 #include "Hits.h"
 #include "Menu.h"
 #include "Render.h"
+#include "Roll.h"
 #include "Scars.h"
 #include "Settings.h"
 #include "ShaderHook.h"
@@ -103,6 +105,7 @@ namespace
 		case SKSE::MessagingInterface::kDataLoaded:
 			PCS::Render::InstallHooks();
 			PCS::Render::SetRefreshTask([]() { PCS::Scars::Tick(); });
+			PCS::Render::SetStepTask([]() { PCS::Scars::Step(); });  // 0.9.45
 			if (auto input = RE::BSInputDeviceManager::GetSingleton())
 				input->AddEventSink(InputSink::Get());
 			PCS::Hits::Connect();
@@ -110,6 +113,8 @@ namespace
 			PCS::Dirt::Connect();
 			PCS::Sprint::Install();
 			PCS::Menu::Register();
+			PCS::Roll::Preload();  // 0.9.49
+			PCS::Gear::PoseThere();
 			PCS::ShaderHook::LogSummary();
 			break;
 		case SKSE::MessagingInterface::kNewGame:
@@ -139,6 +144,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 		const auto v = SKSE::PluginDeclaration::GetSingleton()->GetVersion();  // xmake.lua's: never told apart from the DLL's own again
 		logger::info("Procedural Combat Scars {}.{}.{} loaded", v.major(), v.minor(), v.patch());
 	}
+	logger::info("settings: {}", GetFileAttributesA(PCS::Settings::kMine) != INVALID_FILE_ATTRIBUTES ? "ProceduralCombatScars.ini, then the player's own (ProceduralCombatScars_User.ini)" : "ProceduralCombatScars.ini");
 	PCS::ShaderHook::Install(false);  // again at kPostLoad if Community Shaders loads after us
 	SKSE::GetMessagingInterface()->RegisterListener(OnMessage);
 	if (auto ser = SKSE::GetSerializationInterface()) {

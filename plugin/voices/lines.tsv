@@ -1414,3 +1414,618 @@ blunt	That's how you tenderise meat.	C'est comme ça qu'on attendrit la viande.
 blunt	You'll feel that one in your teeth tonight.	Cette nuit, tu le sentiras jusque dans les dents.
 blunt	Whoever hit you has arms like tree trunks.	Qui t'a fait ça a des bras gros comme des troncs.
 blunt	Nothing's poking out. That's good news.	Rien ne dépasse. C'est une bonne nouvelle.
+# 0.9.42: said in the middle of a fight, as a wound is made (foe: whoever made it; ally: a follower; _hard: a serious wound). No voice yet: words only
+foe	Bleed for me!	Saigne pour moi !	bleeds
+foe	Look at that! Red already!	Regardez ça ! Déjà du rouge !	bleeds
+foe	There's your blood. Want to see more?	Voilà ton sang. Tu veux en voir plus ?	bleeds
+foe	You bleed like anyone else!	Tu saignes comme tout le monde !	bleeds
+foe	That'll leave a mark!	Ça va laisser une trace !
+foe	Does it sting?	Ça pique ?
+foe	One more to remember me by!	Encore un souvenir de moi !
+foe	You're slowing down!	Tu ralentis !
+foe	Go on, look at it. I'll wait!	Vas-y, regarde. J'attends !
+foe	Too slow!	Pas assez rapide !
+foe	That's only the start!	Ce n'est que le début !
+foe	Give up, before there's nothing left to stitch!	Abandonne, avant qu'il n'y ait plus rien à recoudre !
+foe	I'll cover you in scars!	Je vais te couvrir de cicatrices !
+foe	Your healer will curse my name!	Ton guérisseur maudira mon nom !
+foe	Did you feel that one?	Tu l'as senti, celui-là ?
+foe	Soft skin, that!	Quelle peau tendre !
+foe	A little scratch. There's more coming!	Une petite égratignure. La suite arrive !
+foe	Next one goes deeper!	Le prochain ira plus profond !
+foe	Nice cut! Who's next to add one?	Belle entaille ! À qui le tour ?	blade
+foe	Sharp enough for you?	Assez aiguisé pour toi ?	blade
+foe	Steel likes you!	L'acier t'aime bien !	blade
+foe	I'll carve you like a roast!	Je vais te découper comme un rôti !	blade
+foe	Chop, chop!	Et une bûche, une !	axe
+foe	I've split logs harder than you!	J'ai fendu des bûches plus dures que toi !	axe
+foe	Wear that arrow proudly!	Porte cette flèche avec fierté !	arrow
+foe	Pinned you!	Dans le mille !	arrow
+foe	There's more where that arrow came from!	J'ai d'autres flèches comme celle-là !	arrow
+foe	Hear that thud?	Tu as entendu ce bruit sourd ?	hammer
+foe	You'll be black and blue by nightfall!	Des bleus partout avant la nuit !	hammer
+foe	I'll tenderise you!	Je vais t'attendrir !	hammer
+foe	Bare hands are all it takes!	Les mains nues suffisent !	fist
+foe	Try running on that leg!	Essaie donc de courir avec cette jambe !	leg
+foe	Limp for me!	Allez, boite un peu !	leg
+foe	Can you still lift that arm?	Tu peux encore lever ce bras ?	arm
+foe	Drop your weapon, that arm is done!	Lâche ton arme, ce bras est fini !	arm
+foe	There goes your pretty face!	Adieu, joli visage !	head
+foe	I've improved that face!	J'ai arrangé ce visage !	head
+foe	Got blood in your eyes?	Du sang dans les yeux ?	head bleeds
+foe_hard	That one went deep!	Celui-là est entré profond !
+foe_hard	You're finished! Look at yourself!	C'est fini pour toi ! Regarde-toi !
+foe_hard	They won't stitch that one shut!	Ça, personne ne le recoudra !
+foe_hard	Lie down. It'll be quicker!	Allonge-toi. Ce sera plus rapide !
+foe_hard	I can smell your blood from here!	Je sens ton sang d'ici !	bleeds
+foe_hard	You're leaving a trail!	Tu laisses une traînée !	bleeds
+foe_hard	Finish it! Look at all that blood!	Achevez ça ! Regardez tout ce sang !	bleeds
+foe_hard	How are you still standing?	Comment tu tiens encore debout ?
+foe_hard	Beg, and I'll make it clean!	Supplie, et ce sera propre !
+foe_hard	That's a wound to die of!	Voilà une plaie dont on meurt !
+foe_hard	Hurts to breathe, doesn't it?	Ça fait mal de respirer, hein ?	!head !arm !leg
+foe_hard	I'll open the other side too!	Je vais ouvrir l'autre côté aussi !
+foe_hard	You won't walk away on that leg!	Tu ne repartiras pas sur cette jambe !	leg
+foe_hard	That arm's hanging by a thread!	Ce bras ne tient qu'à un fil !	arm
+foe_hard	Your own mother won't know that face!	Ta propre mère ne reconnaîtra pas ce visage !	head
+foe_hard	I heard something crack!	J'ai entendu craquer !	hammer
+ally	You're hit! Stay close!	Tu as pris un coup ! Reste près de moi !
+ally	You're bleeding! Watch yourself!	Tu saignes ! Fais attention !	bleeds
+ally	Keep your guard up!	Garde ta garde haute !
+ally	They got through! Can you go on?	Ils sont passés ! Tu peux continuer ?
+ally	Hold on, I'm with you!	Tiens bon, je suis là !
+ally	It's not deep! Keep fighting!	Ce n'est pas profond ! Continue !
+ally	You'll pay for that one!	Vous allez payer pour ça !
+ally	Behind me, if you need a breath!	Derrière moi, si tu dois souffler !
+ally	We'll bandage that later!	On bandera ça plus tard !
+ally	Don't let them hit you twice!	Ne les laisse pas te toucher deux fois !
+ally	Shake it off!	Secoue-toi !
+ally	Come and try that on me!	Venez donc essayer ça sur moi !
+ally	Mind that blade!	Attention à cette lame !	blade
+ally	Archer! Find some cover!	Un archer ! Mets-toi à couvert !	arrow
+ally	Your leg! Can you still move?	Ta jambe ! Tu peux encore bouger ?	leg
+ally	Your arm! Switch hands if you must!	Ton bras ! Change de main s'il le faut !	arm
+ally	Your face! Can you see?	Ton visage ! Tu vois encore ?	head
+ally	Get away from those claws!	Éloigne-toi de ces griffes !	claws
+ally	Don't let it bite again!	Ne te laisse plus mordre !	bite
+ally_hard	That's a bad one! Fall back!	Elle est mauvaise, celle-là ! Recule !
+ally_hard	Drink something! Quickly!	Bois une potion ! Vite !
+ally_hard	By the Eight, that's deep! Get behind me!	Par les Huit, c'est profond ! Passe derrière moi !
+ally_hard	Stay on your feet! Don't you dare fall!	Reste debout ! Je t'interdis de tomber !
+ally_hard	You're losing too much blood!	Tu perds trop de sang !	bleeds
+ally_hard	Press your hand on it! I'll hold them!	Appuie dessus ! Je les retiens !	bleeds
+ally_hard	Let me take this one! You're hurt!	Laisse-moi celui-là ! Tu es mal en point !
+ally_hard	We need to end this fast!	Il faut en finir vite !
+ally_hard	Your leg! Lean on me when it's over!	Ta jambe ! Tu t'appuieras sur moi après !	leg
+ally_hard	Your head! Stay with me!	Ta tête ! Reste avec moi !	head
+foe	Haha, got you!	Haha, en plein dedans !
+foe	You'll die by my hand!	Tu mourras de ma main !
+foe	How does it feel to bleed like that?	Ça fait quoi, de saigner comme ça ?	bleeds
+foe	Another one! I'm losing count!	Encore une ! Je ne les compte plus !	many
+foe	Is there any skin left to cut?	Il reste de la peau à couper ?	many blade
+foe	Look at you! More wounds than sense!	Regarde-toi ! Plus de plaies que de bon sens !	many
+foe	You're running out of blood, friend!	Tu vas manquer de sang, l'ami !	many bleeds
+foe	Your knees are shaking!	Tes genoux tremblent !	weak
+foe	One more and you drop!	Encore un, et tu tombes !	weak
+foe	Any last words?	Une dernière parole ?	weak
+foe	I can see it in your eyes. You're done!	Je le vois dans tes yeux. C'est fini !	weak
+foe_hard	Haha! Right where I wanted it!	Haha ! Pile où je voulais !
+foe_hard	Say your prayers!	Fais tes prières !	weak
+foe_hard	Sovngarde's calling you!	Sovngarde t'appelle !	weak nord
+foe_hard	You're more wound than flesh now!	Il te reste plus de plaies que de chair !	many
+ally	You can't take much more! Drink a potion!	Tu ne tiendras plus longtemps ! Bois une potion !	weak
+ally	You're cut all over! Let me lead!	Tu as des plaies partout ! Laisse-moi passer devant !	many
+ally_hard	You're barely standing! Run, I'll cover you!	Tu tiens à peine debout ! Fuis, je te couvre !	weak
+hurt	Argh! You'll pay for that!	Argh ! Tu vas me le payer !
+hurt	Lucky hit!	Un coup de chance !
+hurt	Is that all you've got?	C'est tout ce que tu as ?
+hurt	I've had worse!	J'ai connu pire !
+hurt	That barely tickled!	Ça m'a à peine chatouillé !
+hurt	You'll regret that!	Tu vas le regretter !
+hurt	You got me once. Never again!	Tu m'as eu une fois. Plus jamais !
+hurt	Damn you!	Sois maudit !
+hurt	Now you've made me angry!	Là, tu m'as mis en colère !
+hurt	That one was free. The next will cost you!	Celui-là était gratuit. Le prochain te coûtera cher !
+hurt	You think pain will stop me?	Tu crois que la douleur va m'arrêter ?
+hurt	I'll give you one just like it!	Je vais te rendre la même !
+hurt	Ha! My mother hits harder!	Ha ! Ma mère frappe plus fort !
+hurt	I'll take your head for that!	J'aurai ta tête pour ça !
+hurt	You're going to suffer for that!	Tu vas souffrir pour ça !
+hurt	Fine. No more playing around!	Très bien. Fini de jouer !
+hurt	You're quicker than you look!	Tu es plus rapide que tu n'en as l'air !
+hurt	A scratch! Nothing but a scratch!	Une égratignure ! Rien qu'une égratignure !
+hurt	That stings, you wretch!	Ça pique, misérable !
+hurt	I'll wear your ears for that one!	Je porterai tes oreilles pour celle-là !
+hurt	Gods, that hurt!	Dieux, ça fait mal !
+hurt	Do that again, I dare you!	Recommence, pour voir !
+hurt	Another scar for my collection!	Une cicatrice de plus pour ma collection !
+hurt	So you can fight after all!	Alors tu sais te battre, finalement !
+hurt	I'll make you eat that weapon!	Je vais te faire avaler ton arme !	!fist !fire !frost !shock
+hurt	You're dead! You hear me? Dead!	Tu es mort ! Tu m'entends ? Mort !
+hurt	That was my favourite shirt!	C'était ma chemise préférée !	!head !arm !leg
+hurt	First blood to you. Last blood to me!	Le premier sang pour toi. Le dernier pour moi !	bleeds !many
+hurt	You drew my blood. I'll draw all of yours!	Tu as fait couler mon sang. Je ferai couler tout le tien !	bleeds
+hurt	My blood? You dare?	Mon sang ? Tu oses ?	bleeds
+hurt	A little blood never scared me!	Un peu de sang ne m'a jamais fait peur !	bleeds
+hurt	Look what you did! I'm bleeding!	Regarde ce que tu as fait ! Je saigne !	bleeds
+hurt	You cut me! You actually cut me!	Tu m'as coupé ! Tu m'as vraiment coupé !	blade
+hurt	Sharp blade. It'll be mine soon!	Belle lame. Elle sera bientôt à moi !	blade
+hurt	Call that a cut? I'll show you a cut!	Tu appelles ça une entaille ? Je vais t'en montrer une !	blade
+hurt	I'll break that blade over your skull!	Je briserai cette lame sur ton crâne !	blade
+hurt	Swing that axe again and I'll bury it in you!	Relève cette hache et je te la plante dans le corps !	axe
+hurt	I'm no tree, you brute!	Je ne suis pas un arbre, brute !	axe
+hurt	You chop like a drunk woodcutter!	Tu frappes comme un bûcheron ivre !	axe
+hurt	An arrow? Come and fight me up close!	Une flèche ? Viens te battre de près !	arrow
+hurt	Coward! Put that bow away!	Lâche ! Range cet arc !	arrow
+hurt	You missed my heart, archer!	Tu as raté mon cœur, archer !	arrow
+hurt	I'll make you swallow that arrow!	Je te ferai avaler cette flèche !	arrow
+hurt	My bones! You'll pay for that!	Mes os ! Tu vas me le payer !	hammer
+hurt	That's going to leave a bruise!	Ça va laisser un bleu !	hammer
+hurt	You've rattled my teeth!	Tu m'as fait claquer les dents !	hammer
+hurt	Is that a hammer or a feather?	C'est un marteau ou une plume ?	hammer
+hurt	Your fists? You insult me!	Tes poings ? Tu m'insultes !	fist
+hurt	Good punch! Now it's my turn!	Beau coup de poing ! À mon tour !	fist
+hurt	You hit like a tavern brawler!	Tu cognes comme un pilier de taverne !	fist
+hurt	My leg! You little rat!	Ma jambe ! Sale petit rat !	leg
+hurt	I can still stand. You soon won't!	Je tiens encore debout. Toi, bientôt plus !	leg
+hurt	Going for my legs? Coward!	Tu vises mes jambes ? Lâche !	leg
+hurt	My arm! No matter, I've got another!	Mon bras ! Peu importe, j'en ai un autre !	arm
+hurt	I only need one arm to kill you!	Un seul bras me suffit pour te tuer !	arm
+hurt	My hand still works. Come and see!	Ma main marche encore. Viens voir !	arm
+hurt	Not the face!	Pas le visage !	head
+hurt	You'll pay for my face!	Tu vas me payer mon visage !	head
+hurt	My head's harder than that!	J'ai la tête plus dure que ça !	head
+hurt	You've put blood in my eyes!	Tu m'as mis du sang dans les yeux !	head bleeds
+hurt	It burns! Damn you, it burns!	Ça brûle ! Maudit sois-tu, ça brûle !	fire
+hurt	Fire? I'll roast you on it!	Du feu ? Je te ferai rôtir dessus !	fire
+hurt	You've singed me, wizard!	Tu m'as roussi, sorcier !	fire
+hurt	Put it out! Put it out!	Éteignez ça ! Éteignez ça !	fire
+hurt	Cold? I was born in the cold!	Du froid ? Le froid m'a vu naître !	frost
+hurt	My fingers are freezing! Stop that!	J'ai les doigts gelés ! Arrête ça !	frost
+hurt	Ice won't slow me down!	La glace ne me ralentira pas !	frost
+hurt	My teeth won't stop chattering!	Mes dents n'arrêtent pas de claquer !	frost
+hurt	Lightning! You filthy mage!	La foudre ! Sale mage !	shock
+hurt	I can feel it in my teeth!	Je le sens jusque dans mes dents !	shock
+hurt	My hair's standing on end!	J'ai les cheveux dressés sur la tête !	shock
+hurt	Stop your sparks and fight me!	Arrête tes étincelles et bats-toi !	shock
+hurt	How many times must you hit me?	Combien de fois vas-tu me frapper ?	many
+hurt	You'll need more than that to put me down!	Il t'en faudra plus pour m'abattre !	many
+hurt	Cut me all you like. I'm still here!	Coupe-moi tant que tu veux. Je suis encore là !	many blade
+hurt	I've stopped counting. It changes nothing!	J'ai arrêté de compter. Ça ne change rien !	many
+hurt	Enough! Leave some skin on me!	Assez ! Laisse-moi un peu de peau !	many
+hurt	I'm not finished yet!	Je n'ai pas dit mon dernier mot !	weak
+hurt	I'm not afraid of you!	Tu ne me fais pas peur !	weak
+hurt	Come closer. I've one swing left!	Approche. Il me reste un coup !	weak
+hurt	I can't keep this up!	Je ne tiendrai plus longtemps !	weak
+hurt	One of us dies here!	L'un de nous va mourir ici !	weak
+hurt	Somebody help me!	Que quelqu'un m'aide !	weak
+hurt	If I fall, you're coming with me!	Si je tombe, tu viens avec moi !	weak
+hurt	This isn't how it ends!	Ça ne finira pas comme ça !	weak
+hurt_hard	Aaah! What have you done to me?	Aaah ! Qu'est-ce que tu m'as fait ?
+hurt_hard	That's deep! That's too deep!	C'est profond ! C'est trop profond !	!hammer !fist !fire !frost !shock
+hurt_hard	No, no, no! That's bad!	Non, non, non ! C'est grave !
+hurt_hard	You'll die for that! I swear it!	Tu mourras pour ça ! Je le jure !
+hurt_hard	I'll drag you to Oblivion with me!	Je t'emmène en Oblivion avec moi !
+hurt_hard	I can't breathe!	Je n'arrive plus à respirer !	!head !arm !leg
+hurt_hard	Is that my insides?	C'est mes tripes, ça ?	bleeds !head !arm !leg
+hurt_hard	You monster!	Espèce de monstre !
+hurt_hard	It hurts! Gods, it hurts!	Ça fait mal ! Dieux, que ça fait mal !
+hurt_hard	I'm still standing! You hear? Still standing!	Je suis encore debout ! Tu entends ? Encore debout !	!leg
+hurt_hard	You'll have to do better than that!	Il faudra faire mieux que ça !
+hurt_hard	I'll kill you! I'll kill you!	Je vais te tuer ! Je vais te tuer !
+hurt_hard	What kind of beast are you?	Quel genre de bête es-tu ?
+hurt_hard	Curse you and your whole line!	Maudits soient toi et toute ta lignée !
+hurt_hard	I won't die here. Not to you!	Je ne mourrai pas ici. Pas de ta main !
+hurt_hard	That one... that one I felt!	Celui-là... celui-là, je l'ai senti !
+hurt_hard	You fight like a demon!	Tu te bats comme un démon !
+hurt_hard	I'll remember that in the next life!	Je m'en souviendrai dans l'autre vie !
+hurt_hard	So much blood! Is that all mine?	Tout ce sang ! C'est le mien ?	bleeds
+hurt_hard	It won't stop bleeding!	Ça n'arrête pas de saigner !	bleeds
+hurt_hard	I'm bleeding out! Do something, someone!	Je me vide de mon sang ! Faites quelque chose !	bleeds
+hurt_hard	My blood's all over the ground!	Il y a mon sang partout par terre !	bleeds
+hurt_hard	You opened me up like a fish!	Tu m'as ouvert comme un poisson !	blade
+hurt_hard	That blade went right through me!	Cette lame m'a traversé !	blade
+hurt_hard	Butcher! You're nothing but a butcher!	Boucher ! Tu n'es qu'un boucher !	bleeds
+hurt_hard	That axe nearly split me in two!	Cette hache a failli me fendre en deux !	axe
+hurt_hard	You're hacking me to pieces!	Tu me tailles en pièces !	axe
+hurt_hard	Get this arrow out of me!	Retirez-moi cette flèche !	arrow
+hurt_hard	It went in deep! I can feel the head!	Elle est entrée loin ! Je sens la pointe !	arrow
+hurt_hard	Something broke! I heard it break!	Quelque chose a cassé ! Je l'ai entendu !	hammer
+hurt_hard	You've crushed my ribs!	Tu m'as broyé les côtes !	hammer !head !arm !leg
+hurt_hard	My leg! I can't put weight on it!	Ma jambe ! Je ne peux plus m'appuyer dessus !	leg
+hurt_hard	I can't run on this leg!	Je ne peux pas courir sur cette jambe !	leg
+hurt_hard	My knee! You took my knee!	Mon genou ! Tu m'as eu le genou !	leg
+hurt_hard	I can't feel my arm!	Je ne sens plus mon bras !	arm
+hurt_hard	My hand! I can't close my hand!	Ma main ! Je ne peux plus fermer la main !	arm
+hurt_hard	You nearly took my arm off!	Tu as failli m'arracher le bras !	arm
+hurt_hard	My face! What have you done to my face?	Mon visage ! Qu'as-tu fait à mon visage ?	head
+hurt_hard	My eyes! I can't see!	Mes yeux ! Je n'y vois plus rien !	head
+hurt_hard	Everything's spinning!	Tout tourne !	head
+hurt_hard	My skin! It's melting!	Ma peau ! Elle fond !	fire
+hurt_hard	I'm burning! Help me, I'm burning!	Je brûle ! Aidez-moi, je brûle !	fire
+hurt_hard	I can't feel my hands! It's so cold!	Je ne sens plus mes mains ! J'ai si froid !	frost
+hurt_hard	The cold! It's in my bones!	Le froid ! Il est dans mes os !	frost
+hurt_hard	My heart! It's skipping!	Mon cœur ! Il a des ratés !	shock
+hurt_hard	I can't stop shaking!	Je n'arrête pas de trembler !	shock
+hurt_hard	Stop! There's nothing left to cut!	Arrête ! Il ne reste plus rien à couper !	many blade
+hurt_hard	How am I still alive?	Comment suis-je encore en vie ?	many
+hurt_hard	I'm in pieces!	Je suis en morceaux !	many
+hurt_hard	I'll haunt you for this!	Je reviendrai te hanter !	weak
+hurt_hard	You'll have to kill me first!	Il faudra me tuer d'abord !	weak
+hurt_hard	Death? I spit on it!	La mort ? Je crache dessus !	weak
+hurt_hard	My brothers will avenge me!	Mes frères me vengeront !	weak
+hurt_hard	It's getting dark...	Tout devient noir...	weak
+hurt_hard	Go on then. Finish it!	Allez, vas-y. Finis-en !	weak
+hurt_hard	Sovngarde, open your gates!	Sovngarde, ouvre tes portes !	weak
+hurt_hard	My friends will find you!	Mes amis te retrouveront !	weak
+hurt_hard	Get up, legs! Get up!	Debout, mes jambes ! Debout !	weak
+hurt_hard	Not like this! Not like this!	Pas comme ça ! Pas comme ça !	weak
+hurt	Oh, now it's personal!	Ah, là, ça devient personnel !
+hurt	You'll have to hit harder than that!	Il va falloir frapper plus fort que ça !
+hurt	Keep smiling. I'll cut that grin off!	Souris tant que tu peux. Je vais t'arracher ce sourire !
+hurt_hard	That's going to need more than a potion!	Il me faudra plus qu'une potion pour ça !
+hurt_hard	Shor's bones! Look at that hole!	Par les os de Shor ! Regardez-moi ce trou !	arrow
+hurt_hard	My legs are giving out!	Mes jambes me lâchent !	weak
+yield	I yield! I yield!	Je me rends ! Je me rends !
+yield	Mercy! I beg you!	Pitié ! Je t'en supplie !
+yield	Please! I have a family!	Je t'en prie ! J'ai une famille !
+yield	Take my gold! Just stop!	Prends mon or ! Mais arrête !
+yield	Wait! We can talk about this!	Attends ! On peut en discuter !
+yield	I don't want to die!	Je ne veux pas mourir !
+yield	Enough! You've won!	Assez ! Tu as gagné !
+yield	Look, I'm putting it down! See?	Regarde, je la pose ! Tu vois ?
+yield	Don't kill me! I'll go away, I swear!	Ne me tue pas ! Je m'en vais, je le jure !
+yield	No more! Please, no more!	Plus un coup ! Je t'en prie, plus un coup !
+yield	It was only a job! Let me live!	Ce n'était qu'un boulot ! Laisse-moi vivre !
+yield	You're the better fighter! I give up!	Tu te bats mieux que moi ! J'abandonne !
+flee	Stay back! Stay away from me!	Recule ! N'approche pas !
+flee	I should have stayed home!	J'aurais dû rester chez moi !
+flee	I'm not dying for this!	Je ne vais pas mourir pour ça !
+flee	Forget this! I'm leaving!	Tant pis ! Je m'en vais !
+flee	Run! It's a monster!	Fuyez ! C'est un monstre !
+flee	You'll never catch me!	Tu ne m'attraperas jamais !
+flee	No gold is worth this!	Aucun or ne vaut ça !
+flee	Let me go! Let me go!	Laisse-moi partir ! Laisse-moi partir !
+mate	I'm hit!	Je suis touché !
+mate	It's nothing! Keep going!	Ce n'est rien ! Continue !
+mate	They got me!	Ils m'ont eu !
+mate	I'm all right! Watch your side!	Ça va ! Surveille ton côté !
+mate	That one hurt!	Celle-là m'a fait mal !
+mate	I'll feel that tomorrow!	Je le sentirai demain !
+mate	A little help here!	Un peu d'aide par ici !
+mate	You'll pay for that, whoever you are!	Tu me le paieras, qui que tu sois !
+mate	I'm bleeding, but I'm standing!	Je saigne, mais je tiens debout !	bleeds
+mate	Don't worry about me!	Ne t'inquiète pas pour moi !
+mate	Save me a bandage!	Garde-moi un bandage !	bleeds
+mate	Where did that arrow come from?	D'où venait cette flèche ?	arrow
+mate	My arm! I can still fight!	Mon bras ! Je peux encore me battre !	arm
+mate	My leg! Don't leave me behind!	Ma jambe ! Ne me laisse pas derrière !	leg
+mate	Not my face! I liked my face!	Pas mon visage ! Je l'aimais bien !	head
+mate	Hot! Hot! Put it out!	Chaud ! Chaud ! Éteins ça !	fire
+mate	So cold! I can't feel my feet!	Quel froid ! Je ne sens plus mes pieds !	frost
+mate	Cursed lightning! My teeth hurt!	Maudite foudre ! J'en ai mal aux dents !	shock
+mate	Another one! I'm running out of skin!	Encore une ! Je vais manquer de peau !	many
+mate	I can't take many more like that!	Je n'en encaisserai plus beaucoup comme ça !	weak
+mate_hard	I'm hurt! I'm badly hurt!	Je suis blessé ! C'est grave !
+mate_hard	That's deep! I need a healer!	C'est profond ! Il me faut un guérisseur !
+mate_hard	Help me! Over here!	À l'aide ! Par ici !
+mate_hard	I won't last long like this!	Je ne tiendrai pas longtemps comme ça !
+mate_hard	Cover me! I need a moment!	Couvre-moi ! Il me faut un moment !
+mate_hard	Gods, that's bad! Is that bad?	Dieux, c'est grave ! C'est grave ?
+mate_hard	Finish them! I'll hold on!	Achève-les ! Je tiens bon !
+mate_hard	I didn't sign up for this!	Je n'ai pas signé pour ça !
+mate_hard	I'm losing too much blood!	Je perds trop de sang !	bleeds
+mate_hard	It won't close! Bring me a bandage!	Ça ne se referme pas ! Apporte-moi un bandage !	bleeds
+mate_hard	My leg! I can't keep up!	Ma jambe ! Je n'arrive plus à suivre !	leg
+mate_hard	My arm's done for! Watch my side!	Mon bras est fichu ! Protège mon côté !	arm
+mate_hard	I can't see! There's blood everywhere!	Je n'y vois plus ! Il y a du sang partout !	head bleeds
+mate_hard	I think something broke!	Je crois que quelque chose a cassé !	hammer
+mate_hard	Don't let me die here!	Ne me laisse pas mourir ici !	weak
+mate_hard	If I fall, finish this for me!	Si je tombe, finis-en pour moi !	weak
+mate_you	Hey! That was me!	Hé ! C'était moi !
+mate_you	Careful! I'm on your side!	Attention ! Je suis de ton côté !
+mate_you	Watch where you're swinging!	Regarde où tu frappes !
+mate_you	Are you trying to kill me?	Tu essaies de me tuer ?
+mate_you	Wrong target, friend!	Tu te trompes de cible, l'ami !
+mate_you	That's the last time I stand in front of you!	C'est la dernière fois que je me mets devant toi !
+about	That bandage on your face won't hold forever.	Ce bandage au visage ne tiendra pas éternellement.
+about	That bandage on your face looks well tied.	Ce bandage au visage a l'air bien serré.
+about	That bandage on your arm won't hold forever.	Ce bandage au bras ne tiendra pas éternellement.
+about	That bandage on your arm looks well tied.	Ce bandage au bras a l'air bien serré.
+about	That bandage on your hand won't hold forever.	Ce bandage à la main ne tiendra pas éternellement.
+about	That bandage on your hand looks well tied.	Ce bandage à la main a l'air bien serré.
+about	That bandage on your chest won't hold forever.	Ce bandage sur la poitrine ne tiendra pas éternellement.
+about	That bandage on your chest looks well tied.	Ce bandage sur la poitrine a l'air bien serré.
+about	That bandage on your back won't hold forever.	Ce bandage dans le dos ne tiendra pas éternellement.
+about	That bandage on your back looks well tied.	Ce bandage dans le dos a l'air bien serré.
+about	That bandage on your leg won't hold forever.	Ce bandage à la jambe ne tiendra pas éternellement.
+about	That bandage on your leg looks well tied.	Ce bandage à la jambe a l'air bien serré.
+about	That bandage on your foot won't hold forever.	Ce bandage au pied ne tiendra pas éternellement.
+about	That bandage on your foot looks well tied.	Ce bandage au pied a l'air bien serré.
+about	That bandage on your face needs changing, friend.	Ton bandage au visage est à changer, l'ami.
+about	That bandage on your face has seen better days. Change it.	Ce bandage au visage a fait son temps. Change-le.
+about	That bandage on your arm needs changing, friend.	Ton bandage au bras est à changer, l'ami.
+about	That bandage on your arm has seen better days. Change it.	Ce bandage au bras a fait son temps. Change-le.
+about	That bandage on your hand needs changing, friend.	Ton bandage à la main est à changer, l'ami.
+about	That bandage on your hand has seen better days. Change it.	Ce bandage à la main a fait son temps. Change-le.
+about	That bandage on your chest needs changing, friend.	Ton bandage sur la poitrine est à changer, l'ami.
+about	That bandage on your chest has seen better days. Change it.	Ce bandage sur la poitrine a fait son temps. Change-le.
+about	That bandage on your back needs changing, friend.	Ton bandage dans le dos est à changer, l'ami.
+about	That bandage on your back has seen better days. Change it.	Ce bandage dans le dos a fait son temps. Change-le.
+about	That bandage on your leg needs changing, friend.	Ton bandage à la jambe est à changer, l'ami.
+about	That bandage on your leg has seen better days. Change it.	Ce bandage à la jambe a fait son temps. Change-le.
+about	That bandage on your foot needs changing, friend.	Ton bandage au pied est à changer, l'ami.
+about	That bandage on your foot has seen better days. Change it.	Ce bandage au pied a fait son temps. Change-le.
+about	That bruise on your face looks painful.	Ce bleu au visage a l'air douloureux.
+about	Who gave you that bruise on your face?	Qui t'a fait ce bleu au visage ?
+about	That bruise on your arm looks painful.	Ce bleu au bras a l'air douloureux.
+about	Who gave you that bruise on your arm?	Qui t'a fait ce bleu au bras ?
+about	That bruise on your hand looks painful.	Ce bleu à la main a l'air douloureux.
+about	Who gave you that bruise on your hand?	Qui t'a fait ce bleu à la main ?
+about	That bruise on your chest looks painful.	Ce bleu sur la poitrine a l'air douloureux.
+about	Who gave you that bruise on your chest?	Qui t'a fait ce bleu sur la poitrine ?
+about	That bruise on your back looks painful.	Ce bleu dans le dos a l'air douloureux.
+about	Who gave you that bruise on your back?	Qui t'a fait ce bleu dans le dos ?
+about	That bruise on your leg looks painful.	Ce bleu à la jambe a l'air douloureux.
+about	Who gave you that bruise on your leg?	Qui t'a fait ce bleu à la jambe ?
+about	That bruise on your foot looks painful.	Ce bleu au pied a l'air douloureux.
+about	Who gave you that bruise on your foot?	Qui t'a fait ce bleu au pied ?
+about	That bruise on your face is turning green.	Ce bleu au visage vire au vert.
+about	That bruise on your face is fading, at least.	Ce bleu au visage s'en va, au moins.
+about	That bruise on your arm is turning green.	Ce bleu au bras vire au vert.
+about	That bruise on your arm is fading, at least.	Ce bleu au bras s'en va, au moins.
+about	That bruise on your hand is turning green.	Ce bleu à la main vire au vert.
+about	That bruise on your hand is fading, at least.	Ce bleu à la main s'en va, au moins.
+about	That bruise on your chest is turning green.	Ce bleu sur la poitrine vire au vert.
+about	That bruise on your chest is fading, at least.	Ce bleu sur la poitrine s'en va, au moins.
+about	That bruise on your back is turning green.	Ce bleu dans le dos vire au vert.
+about	That bruise on your back is fading, at least.	Ce bleu dans le dos s'en va, au moins.
+about	That bruise on your leg is turning green.	Ce bleu à la jambe vire au vert.
+about	That bruise on your leg is fading, at least.	Ce bleu à la jambe s'en va, au moins.
+about	That bruise on your foot is turning green.	Ce bleu au pied vire au vert.
+about	That bruise on your foot is fading, at least.	Ce bleu au pied s'en va, au moins.
+about	That burn on your face is still raw.	Cette brûlure au visage est encore à vif.
+about	You should get that burn on your face seen to.	Tu devrais faire soigner cette brûlure au visage.
+about	That burn on your arm is still raw.	Cette brûlure au bras est encore à vif.
+about	You should get that burn on your arm seen to.	Tu devrais faire soigner cette brûlure au bras.
+about	That burn on your hand is still raw.	Cette brûlure à la main est encore à vif.
+about	You should get that burn on your hand seen to.	Tu devrais faire soigner cette brûlure à la main.
+about	That burn on your chest is still raw.	Cette brûlure sur la poitrine est encore à vif.
+about	You should get that burn on your chest seen to.	Tu devrais faire soigner cette brûlure sur la poitrine.
+about	That burn on your back is still raw.	Cette brûlure dans le dos est encore à vif.
+about	You should get that burn on your back seen to.	Tu devrais faire soigner cette brûlure dans le dos.
+about	That burn on your leg is still raw.	Cette brûlure à la jambe est encore à vif.
+about	You should get that burn on your leg seen to.	Tu devrais faire soigner cette brûlure à la jambe.
+about	That burn on your foot is still raw.	Cette brûlure au pied est encore à vif.
+about	You should get that burn on your foot seen to.	Tu devrais faire soigner cette brûlure au pied.
+about	That burn on your face is healing, at least.	Cette brûlure au visage guérit, au moins.
+about	Don't pick at that burn on your face.	Ne gratte pas cette brûlure au visage.
+about	That burn on your arm is healing, at least.	Cette brûlure au bras guérit, au moins.
+about	Don't pick at that burn on your arm.	Ne gratte pas cette brûlure au bras.
+about	That burn on your hand is healing, at least.	Cette brûlure à la main guérit, au moins.
+about	Don't pick at that burn on your hand.	Ne gratte pas cette brûlure à la main.
+about	That burn on your chest is healing, at least.	Cette brûlure sur la poitrine guérit, au moins.
+about	Don't pick at that burn on your chest.	Ne gratte pas cette brûlure sur la poitrine.
+about	That burn on your back is healing, at least.	Cette brûlure dans le dos guérit, au moins.
+about	Don't pick at that burn on your back.	Ne gratte pas cette brûlure dans le dos.
+about	That burn on your leg is healing, at least.	Cette brûlure à la jambe guérit, au moins.
+about	Don't pick at that burn on your leg.	Ne gratte pas cette brûlure à la jambe.
+about	That burn on your foot is healing, at least.	Cette brûlure au pied guérit, au moins.
+about	Don't pick at that burn on your foot.	Ne gratte pas cette brûlure au pied.
+about	That frostbite on your face is still raw.	Cette gelure au visage est encore à vif.
+about	You should get that frostbite on your face seen to.	Tu devrais faire soigner cette gelure au visage.
+about	That frostbite on your arm is still raw.	Cette gelure au bras est encore à vif.
+about	You should get that frostbite on your arm seen to.	Tu devrais faire soigner cette gelure au bras.
+about	That frostbite on your hand is still raw.	Cette gelure à la main est encore à vif.
+about	You should get that frostbite on your hand seen to.	Tu devrais faire soigner cette gelure à la main.
+about	That frostbite on your chest is still raw.	Cette gelure sur la poitrine est encore à vif.
+about	You should get that frostbite on your chest seen to.	Tu devrais faire soigner cette gelure sur la poitrine.
+about	That frostbite on your back is still raw.	Cette gelure dans le dos est encore à vif.
+about	You should get that frostbite on your back seen to.	Tu devrais faire soigner cette gelure dans le dos.
+about	That frostbite on your leg is still raw.	Cette gelure à la jambe est encore à vif.
+about	You should get that frostbite on your leg seen to.	Tu devrais faire soigner cette gelure à la jambe.
+about	That frostbite on your foot is still raw.	Cette gelure au pied est encore à vif.
+about	You should get that frostbite on your foot seen to.	Tu devrais faire soigner cette gelure au pied.
+about	That frostbite on your face is healing, at least.	Cette gelure au visage guérit, au moins.
+about	Don't pick at that frostbite on your face.	Ne gratte pas cette gelure au visage.
+about	That frostbite on your arm is healing, at least.	Cette gelure au bras guérit, au moins.
+about	Don't pick at that frostbite on your arm.	Ne gratte pas cette gelure au bras.
+about	That frostbite on your hand is healing, at least.	Cette gelure à la main guérit, au moins.
+about	Don't pick at that frostbite on your hand.	Ne gratte pas cette gelure à la main.
+about	That frostbite on your chest is healing, at least.	Cette gelure sur la poitrine guérit, au moins.
+about	Don't pick at that frostbite on your chest.	Ne gratte pas cette gelure sur la poitrine.
+about	That frostbite on your back is healing, at least.	Cette gelure dans le dos guérit, au moins.
+about	Don't pick at that frostbite on your back.	Ne gratte pas cette gelure dans le dos.
+about	That frostbite on your leg is healing, at least.	Cette gelure à la jambe guérit, au moins.
+about	Don't pick at that frostbite on your leg.	Ne gratte pas cette gelure à la jambe.
+about	That frostbite on your foot is healing, at least.	Cette gelure au pied guérit, au moins.
+about	Don't pick at that frostbite on your foot.	Ne gratte pas cette gelure au pied.
+about	That burn from the lightning on your face is still raw.	Cette brûlure de foudre au visage est encore à vif.
+about	You should get that burn from the lightning on your face seen to.	Tu devrais faire soigner cette brûlure de foudre au visage.
+about	That burn from the lightning on your arm is still raw.	Cette brûlure de foudre au bras est encore à vif.
+about	You should get that burn from the lightning on your arm seen to.	Tu devrais faire soigner cette brûlure de foudre au bras.
+about	That burn from the lightning on your hand is still raw.	Cette brûlure de foudre à la main est encore à vif.
+about	You should get that burn from the lightning on your hand seen to.	Tu devrais faire soigner cette brûlure de foudre à la main.
+about	That burn from the lightning on your chest is still raw.	Cette brûlure de foudre sur la poitrine est encore à vif.
+about	You should get that burn from the lightning on your chest seen to.	Tu devrais faire soigner cette brûlure de foudre sur la poitrine.
+about	That burn from the lightning on your back is still raw.	Cette brûlure de foudre dans le dos est encore à vif.
+about	You should get that burn from the lightning on your back seen to.	Tu devrais faire soigner cette brûlure de foudre dans le dos.
+about	That burn from the lightning on your leg is still raw.	Cette brûlure de foudre à la jambe est encore à vif.
+about	You should get that burn from the lightning on your leg seen to.	Tu devrais faire soigner cette brûlure de foudre à la jambe.
+about	That burn from the lightning on your foot is still raw.	Cette brûlure de foudre au pied est encore à vif.
+about	You should get that burn from the lightning on your foot seen to.	Tu devrais faire soigner cette brûlure de foudre au pied.
+about	That burn from the lightning on your face is healing, at least.	Cette brûlure de foudre au visage guérit, au moins.
+about	Don't pick at that burn from the lightning on your face.	Ne gratte pas cette brûlure de foudre au visage.
+about	That burn from the lightning on your arm is healing, at least.	Cette brûlure de foudre au bras guérit, au moins.
+about	Don't pick at that burn from the lightning on your arm.	Ne gratte pas cette brûlure de foudre au bras.
+about	That burn from the lightning on your hand is healing, at least.	Cette brûlure de foudre à la main guérit, au moins.
+about	Don't pick at that burn from the lightning on your hand.	Ne gratte pas cette brûlure de foudre à la main.
+about	That burn from the lightning on your chest is healing, at least.	Cette brûlure de foudre sur la poitrine guérit, au moins.
+about	Don't pick at that burn from the lightning on your chest.	Ne gratte pas cette brûlure de foudre sur la poitrine.
+about	That burn from the lightning on your back is healing, at least.	Cette brûlure de foudre dans le dos guérit, au moins.
+about	Don't pick at that burn from the lightning on your back.	Ne gratte pas cette brûlure de foudre dans le dos.
+about	That burn from the lightning on your leg is healing, at least.	Cette brûlure de foudre à la jambe guérit, au moins.
+about	Don't pick at that burn from the lightning on your leg.	Ne gratte pas cette brûlure de foudre à la jambe.
+about	That burn from the lightning on your foot is healing, at least.	Cette brûlure de foudre au pied guérit, au moins.
+about	Don't pick at that burn from the lightning on your foot.	Ne gratte pas cette brûlure de foudre au pied.
+about	Those claw marks on your face are still bleeding.	Ces griffures au visage saignent encore.
+about	You should get those claw marks on your face seen to.	Tu devrais faire soigner ces griffures au visage.
+about	Those claw marks on your arm are still bleeding.	Ces griffures au bras saignent encore.
+about	You should get those claw marks on your arm seen to.	Tu devrais faire soigner ces griffures au bras.
+about	Those claw marks on your hand are still bleeding.	Ces griffures à la main saignent encore.
+about	You should get those claw marks on your hand seen to.	Tu devrais faire soigner ces griffures à la main.
+about	Those claw marks on your chest are still bleeding.	Ces griffures sur la poitrine saignent encore.
+about	You should get those claw marks on your chest seen to.	Tu devrais faire soigner ces griffures sur la poitrine.
+about	Those claw marks on your back are still bleeding.	Ces griffures dans le dos saignent encore.
+about	You should get those claw marks on your back seen to.	Tu devrais faire soigner ces griffures dans le dos.
+about	Those claw marks on your leg are still bleeding.	Ces griffures à la jambe saignent encore.
+about	You should get those claw marks on your leg seen to.	Tu devrais faire soigner ces griffures à la jambe.
+about	Those claw marks on your foot are still bleeding.	Ces griffures au pied saignent encore.
+about	You should get those claw marks on your foot seen to.	Tu devrais faire soigner ces griffures au pied.
+about	Those claw marks on your face are healing, at least.	Ces griffures au visage guérissent, au moins.
+about	Don't pick at those claw marks on your face.	Ne gratte pas ces griffures au visage.
+about	Those claw marks on your arm are healing, at least.	Ces griffures au bras guérissent, au moins.
+about	Don't pick at those claw marks on your arm.	Ne gratte pas ces griffures au bras.
+about	Those claw marks on your hand are healing, at least.	Ces griffures à la main guérissent, au moins.
+about	Don't pick at those claw marks on your hand.	Ne gratte pas ces griffures à la main.
+about	Those claw marks on your chest are healing, at least.	Ces griffures sur la poitrine guérissent, au moins.
+about	Don't pick at those claw marks on your chest.	Ne gratte pas ces griffures sur la poitrine.
+about	Those claw marks on your back are healing, at least.	Ces griffures dans le dos guérissent, au moins.
+about	Don't pick at those claw marks on your back.	Ne gratte pas ces griffures dans le dos.
+about	Those claw marks on your leg are healing, at least.	Ces griffures à la jambe guérissent, au moins.
+about	Don't pick at those claw marks on your leg.	Ne gratte pas ces griffures à la jambe.
+about	Those claw marks on your foot are healing, at least.	Ces griffures au pied guérissent, au moins.
+about	Don't pick at those claw marks on your foot.	Ne gratte pas ces griffures au pied.
+about	That bite on your face is still bleeding.	Cette morsure au visage saigne encore.
+about	You should get that bite on your face seen to.	Tu devrais faire soigner cette morsure au visage.
+about	That bite on your arm is still bleeding.	Cette morsure au bras saigne encore.
+about	You should get that bite on your arm seen to.	Tu devrais faire soigner cette morsure au bras.
+about	That bite on your hand is still bleeding.	Cette morsure à la main saigne encore.
+about	You should get that bite on your hand seen to.	Tu devrais faire soigner cette morsure à la main.
+about	That bite on your chest is still bleeding.	Cette morsure sur la poitrine saigne encore.
+about	You should get that bite on your chest seen to.	Tu devrais faire soigner cette morsure sur la poitrine.
+about	That bite on your back is still bleeding.	Cette morsure dans le dos saigne encore.
+about	You should get that bite on your back seen to.	Tu devrais faire soigner cette morsure dans le dos.
+about	That bite on your leg is still bleeding.	Cette morsure à la jambe saigne encore.
+about	You should get that bite on your leg seen to.	Tu devrais faire soigner cette morsure à la jambe.
+about	That bite on your foot is still bleeding.	Cette morsure au pied saigne encore.
+about	You should get that bite on your foot seen to.	Tu devrais faire soigner cette morsure au pied.
+about	That bite on your face is healing, at least.	Cette morsure au visage guérit, au moins.
+about	Don't pick at that bite on your face.	Ne gratte pas cette morsure au visage.
+about	That bite on your arm is healing, at least.	Cette morsure au bras guérit, au moins.
+about	Don't pick at that bite on your arm.	Ne gratte pas cette morsure au bras.
+about	That bite on your hand is healing, at least.	Cette morsure à la main guérit, au moins.
+about	Don't pick at that bite on your hand.	Ne gratte pas cette morsure à la main.
+about	That bite on your chest is healing, at least.	Cette morsure sur la poitrine guérit, au moins.
+about	Don't pick at that bite on your chest.	Ne gratte pas cette morsure sur la poitrine.
+about	That bite on your back is healing, at least.	Cette morsure dans le dos guérit, au moins.
+about	Don't pick at that bite on your back.	Ne gratte pas cette morsure dans le dos.
+about	That bite on your leg is healing, at least.	Cette morsure à la jambe guérit, au moins.
+about	Don't pick at that bite on your leg.	Ne gratte pas cette morsure à la jambe.
+about	That bite on your foot is healing, at least.	Cette morsure au pied guérit, au moins.
+about	Don't pick at that bite on your foot.	Ne gratte pas cette morsure au pied.
+about	That wound on your face is still bleeding.	Cette plaie au visage saigne encore.
+about	You should get that wound on your face seen to.	Tu devrais faire soigner cette plaie au visage.
+about	That wound on your arm is still bleeding.	Cette plaie au bras saigne encore.
+about	You should get that wound on your arm seen to.	Tu devrais faire soigner cette plaie au bras.
+about	That wound on your hand is still bleeding.	Cette plaie à la main saigne encore.
+about	You should get that wound on your hand seen to.	Tu devrais faire soigner cette plaie à la main.
+about	That wound on your chest is still bleeding.	Cette plaie sur la poitrine saigne encore.
+about	You should get that wound on your chest seen to.	Tu devrais faire soigner cette plaie sur la poitrine.
+about	That wound on your back is still bleeding.	Cette plaie dans le dos saigne encore.
+about	You should get that wound on your back seen to.	Tu devrais faire soigner cette plaie dans le dos.
+about	That wound on your leg is still bleeding.	Cette plaie à la jambe saigne encore.
+about	You should get that wound on your leg seen to.	Tu devrais faire soigner cette plaie à la jambe.
+about	That wound on your foot is still bleeding.	Cette plaie au pied saigne encore.
+about	You should get that wound on your foot seen to.	Tu devrais faire soigner cette plaie au pied.
+about	That wound on your face is healing, at least.	Cette plaie au visage guérit, au moins.
+about	Don't pick at that wound on your face.	Ne gratte pas cette plaie au visage.
+about	That wound on your arm is healing, at least.	Cette plaie au bras guérit, au moins.
+about	Don't pick at that wound on your arm.	Ne gratte pas cette plaie au bras.
+about	That wound on your hand is healing, at least.	Cette plaie à la main guérit, au moins.
+about	Don't pick at that wound on your hand.	Ne gratte pas cette plaie à la main.
+about	That wound on your chest is healing, at least.	Cette plaie sur la poitrine guérit, au moins.
+about	Don't pick at that wound on your chest.	Ne gratte pas cette plaie sur la poitrine.
+about	That wound on your back is healing, at least.	Cette plaie dans le dos guérit, au moins.
+about	Don't pick at that wound on your back.	Ne gratte pas cette plaie dans le dos.
+about	That wound on your leg is healing, at least.	Cette plaie à la jambe guérit, au moins.
+about	Don't pick at that wound on your leg.	Ne gratte pas cette plaie à la jambe.
+about	That wound on your foot is healing, at least.	Cette plaie au pied guérit, au moins.
+about	Don't pick at that wound on your foot.	Ne gratte pas cette plaie au pied.
+about	That nasty wound on your face is still bleeding.	Cette vilaine plaie au visage saigne encore.
+about	You should get that nasty wound on your face seen to.	Tu devrais faire soigner cette vilaine plaie au visage.
+about	That nasty wound on your arm is still bleeding.	Cette vilaine plaie au bras saigne encore.
+about	You should get that nasty wound on your arm seen to.	Tu devrais faire soigner cette vilaine plaie au bras.
+about	That nasty wound on your hand is still bleeding.	Cette vilaine plaie à la main saigne encore.
+about	You should get that nasty wound on your hand seen to.	Tu devrais faire soigner cette vilaine plaie à la main.
+about	That nasty wound on your chest is still bleeding.	Cette vilaine plaie sur la poitrine saigne encore.
+about	You should get that nasty wound on your chest seen to.	Tu devrais faire soigner cette vilaine plaie sur la poitrine.
+about	That nasty wound on your back is still bleeding.	Cette vilaine plaie dans le dos saigne encore.
+about	You should get that nasty wound on your back seen to.	Tu devrais faire soigner cette vilaine plaie dans le dos.
+about	That nasty wound on your leg is still bleeding.	Cette vilaine plaie à la jambe saigne encore.
+about	You should get that nasty wound on your leg seen to.	Tu devrais faire soigner cette vilaine plaie à la jambe.
+about	That nasty wound on your foot is still bleeding.	Cette vilaine plaie au pied saigne encore.
+about	You should get that nasty wound on your foot seen to.	Tu devrais faire soigner cette vilaine plaie au pied.
+about	That nasty wound on your face is healing, at least.	Cette vilaine plaie au visage guérit, au moins.
+about	Don't pick at that nasty wound on your face.	Ne gratte pas cette vilaine plaie au visage.
+about	That nasty wound on your arm is healing, at least.	Cette vilaine plaie au bras guérit, au moins.
+about	Don't pick at that nasty wound on your arm.	Ne gratte pas cette vilaine plaie au bras.
+about	That nasty wound on your hand is healing, at least.	Cette vilaine plaie à la main guérit, au moins.
+about	Don't pick at that nasty wound on your hand.	Ne gratte pas cette vilaine plaie à la main.
+about	That nasty wound on your chest is healing, at least.	Cette vilaine plaie sur la poitrine guérit, au moins.
+about	Don't pick at that nasty wound on your chest.	Ne gratte pas cette vilaine plaie sur la poitrine.
+about	That nasty wound on your back is healing, at least.	Cette vilaine plaie dans le dos guérit, au moins.
+about	Don't pick at that nasty wound on your back.	Ne gratte pas cette vilaine plaie dans le dos.
+about	That nasty wound on your leg is healing, at least.	Cette vilaine plaie à la jambe guérit, au moins.
+about	Don't pick at that nasty wound on your leg.	Ne gratte pas cette vilaine plaie à la jambe.
+about	That nasty wound on your foot is healing, at least.	Cette vilaine plaie au pied guérit, au moins.
+about	Don't pick at that nasty wound on your foot.	Ne gratte pas cette vilaine plaie au pied.
+about	That cut on your face is still bleeding.	Cette entaille au visage saigne encore.
+about	You should get that cut on your face seen to.	Tu devrais faire soigner cette entaille au visage.
+about	That cut on your arm is still bleeding.	Cette entaille au bras saigne encore.
+about	You should get that cut on your arm seen to.	Tu devrais faire soigner cette entaille au bras.
+about	That cut on your hand is still bleeding.	Cette entaille à la main saigne encore.
+about	You should get that cut on your hand seen to.	Tu devrais faire soigner cette entaille à la main.
+about	That cut on your chest is still bleeding.	Cette entaille sur la poitrine saigne encore.
+about	You should get that cut on your chest seen to.	Tu devrais faire soigner cette entaille sur la poitrine.
+about	That cut on your back is still bleeding.	Cette entaille dans le dos saigne encore.
+about	You should get that cut on your back seen to.	Tu devrais faire soigner cette entaille dans le dos.
+about	That cut on your leg is still bleeding.	Cette entaille à la jambe saigne encore.
+about	You should get that cut on your leg seen to.	Tu devrais faire soigner cette entaille à la jambe.
+about	That cut on your foot is still bleeding.	Cette entaille au pied saigne encore.
+about	You should get that cut on your foot seen to.	Tu devrais faire soigner cette entaille au pied.
+about	That cut on your face is healing, at least.	Cette entaille au visage guérit, au moins.
+about	Don't pick at that cut on your face.	Ne gratte pas cette entaille au visage.
+about	That cut on your arm is healing, at least.	Cette entaille au bras guérit, au moins.
+about	Don't pick at that cut on your arm.	Ne gratte pas cette entaille au bras.
+about	That cut on your hand is healing, at least.	Cette entaille à la main guérit, au moins.
+about	Don't pick at that cut on your hand.	Ne gratte pas cette entaille à la main.
+about	That cut on your chest is healing, at least.	Cette entaille sur la poitrine guérit, au moins.
+about	Don't pick at that cut on your chest.	Ne gratte pas cette entaille sur la poitrine.
+about	That cut on your back is healing, at least.	Cette entaille dans le dos guérit, au moins.
+about	Don't pick at that cut on your back.	Ne gratte pas cette entaille dans le dos.
+about	That cut on your leg is healing, at least.	Cette entaille à la jambe guérit, au moins.
+about	Don't pick at that cut on your leg.	Ne gratte pas cette entaille à la jambe.
+about	That cut on your foot is healing, at least.	Cette entaille au pied guérit, au moins.
+about	Don't pick at that cut on your foot.	Ne gratte pas cette entaille au pied.
+about	Where did you get that scar on your face?	D'où te vient cette cicatrice au visage ?
+about	That scar on your face has a story, I'd wager.	Cette cicatrice au visage a une histoire, je parie.
+about	Where did you get that scar on your arm?	D'où te vient cette cicatrice au bras ?
+about	That scar on your arm has a story, I'd wager.	Cette cicatrice au bras a une histoire, je parie.
+about	Where did you get that scar on your hand?	D'où te vient cette cicatrice à la main ?
+about	That scar on your hand has a story, I'd wager.	Cette cicatrice à la main a une histoire, je parie.
+about	Where did you get that scar on your chest?	D'où te vient cette cicatrice sur la poitrine ?
+about	That scar on your chest has a story, I'd wager.	Cette cicatrice sur la poitrine a une histoire, je parie.
+about	Where did you get that scar on your back?	D'où te vient cette cicatrice dans le dos ?
+about	That scar on your back has a story, I'd wager.	Cette cicatrice dans le dos a une histoire, je parie.
+about	Where did you get that scar on your leg?	D'où te vient cette cicatrice à la jambe ?
+about	That scar on your leg has a story, I'd wager.	Cette cicatrice à la jambe a une histoire, je parie.
+about	Where did you get that scar on your foot?	D'où te vient cette cicatrice au pied ?
+about	That scar on your foot has a story, I'd wager.	Cette cicatrice au pied a une histoire, je parie.
+about	I remember the day you got that scar on your face.	Je me souviens du jour où tu as eu cette cicatrice au visage.
+about	I remember the day you got that scar on your arm.	Je me souviens du jour où tu as eu cette cicatrice au bras.
+about	I remember the day you got that scar on your hand.	Je me souviens du jour où tu as eu cette cicatrice à la main.
+about	I remember the day you got that scar on your chest.	Je me souviens du jour où tu as eu cette cicatrice sur la poitrine.
+about	I remember the day you got that scar on your back.	Je me souviens du jour où tu as eu cette cicatrice dans le dos.
+about	I remember the day you got that scar on your leg.	Je me souviens du jour où tu as eu cette cicatrice à la jambe.
+about	I remember the day you got that scar on your foot.	Je me souviens du jour où tu as eu cette cicatrice au pied.

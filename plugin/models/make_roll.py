@@ -1,106 +1,86 @@
-# Procedural Combat Scars - makes our roll of bandage: meshes\PCS\BandageRoll.nif and its two textures (0.9.37)
+# Procedural Combat Scars - makes our roll of bandage: meshes\PCS\BandageRoll.nif and its two textures (0.9.37; made again finer in 0.9.43)
 # Copyright (C) 2026 nozarashi001
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # python make_roll.py <folder of PyNifly (io_scene_nifly)> <output folder: plugin\data>
-# In the hand's own axes as src\Roll.cpp lays them: x the fingers, y across the palm, z out of the palm. A roll of white cloth, and the end
-# of the band going out of it, towards what is bandaged.
-import math, random, struct, sys
+# In the hand's own axes as src\Roll.cpp lays them: x the fingers, y across the palm, z out of the palm. One long band of linen rolled on itself (a
+# spiral, its turns seen at both ends, none quite level with the next), and its free end, a little slack, frayed.
+import math, random, sys
 from pathlib import Path
 
 sys.path.insert(0, sys.argv[1])
+import numpy as np
+from craft import Mesh, dds, mix, noise, normals, step
+
 out = Path(sys.argv[2])
-R, HALF, N = 2.5, 3.6, 24  # the roll: its radius, half its width
-V, T, U, NO = [], [], [], []
+R, HALF, S, TURNS, THICK = 2.4, 1.75, 512, 9, .22  # as wide as the band that Field.hlsli (PCS_Wrap) paints on the skin, its linen, its creases
+rnd = random.Random(7)
+m = Mesh()
+off = [rnd.uniform(-.07, .07) for _ in range(TURNS + 2)]
 
 
-def add(p, n, uv):
-    V.append(tuple(p)); NO.append(tuple(n)); U.append(tuple(uv)); return len(V) - 1
+def side(turn):  # how far that turn sticks out at the ends
+    k = int(turn); t = turn - k
+    return off[k] * (1 - t) + off[k + 1] * t
 
 
-for i in range(N + 1):  # the side: the weave, the top half of the texture
-    a = 2 * math.pi * i / N
-    for y in (-HALF, HALF):
-        add((R * math.cos(a), y, R * math.sin(a)), (math.cos(a), 0, math.sin(a)), (2 * i / N, 0.02 if y < 0 else 0.48))
-for i in range(N):
-    a, b, c, d = 2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3
-    T += [(a, b, c), (b, d, c)]
-for s in (-1, 1):  # the two ends: the turns of the cloth, the low left quarter
-    c0 = add((0, s * HALF, 0), (0, s, 0), (.25, .75))
-    ring = [add((R * math.cos(2 * math.pi * i / N), s * HALF, R * math.sin(2 * math.pi * i / N)), (0, s, 0), (.25 + .23 * math.cos(2 * math.pi * i / N), .75 + .23 * math.sin(2 * math.pi * i / N))) for i in range(N + 1)]
-    for i in range(N):
-        T.append((c0, ring[i], ring[i + 1]) if s < 0 else (c0, ring[i + 1], ring[i]))
-K, L = 10, 9.5  # the band: from the side of the roll, out of the palm, a little slack
+# the outer turn, a spiral that ends in a step where the band leaves it (at +x, going to +z)
+A = np.linspace(-2 * math.pi, 0, 57)
+rad = lambda a: R + THICK * .9 * a / (2 * math.pi) + .025 * math.sin(3 * a) + .015 * math.sin(7 * a + 1)
+rows = [[(rad(a) * math.cos(a), y, rad(a) * math.sin(a)) for y in np.linspace(-HALF, HALF, 9)] for a in A]
+m.smooth(rows, lambda r, c: (2.0 * r / 56, .01 + .48 * c / 8))
+# both ends: every turn a flat ribbon a little higher or lower than the next, with its thickness
+n = 28
+for s in (-1, 1):
+    for k in range(TURNS):
+        r1 = R - THICK * .9 * k - .02; r0 = max(r1 - THICK * .98, .05); lift = off[k]
+        up, wall = [[], []], [[], []]
+        for i in range(n + 1):
+            a = 2 * math.pi * i / n; w = .02 * math.sin(4 * a + k)
+            e = lambda r: ((r + w) * math.cos(a), s * (HALF + lift + (.03 if r == r0 else 0)), (r + w) * math.sin(a))
+            for j, r in enumerate((r1, r0)):
+                up[j].append(m.add(e(r), (0, s, 0), (2.0 * i / n, .52 + .10 * j)))
+            for j, y in enumerate((0, -.45)):
+                q = e(r1); wall[j].append(m.add((q[0], q[1] + s * y, q[2]), (math.cos(a), 0, math.sin(a)), (2.0 * i / n, .64 + .06 * j)))
+        m.grid(up); m.grid(wall)
+        inner = [[m.add(((r0 + 0) * math.cos(2 * math.pi * i / n), s * (HALF + lift + .03 + y), r0 * math.sin(2 * math.pi * i / n)), (-math.cos(2 * math.pi * i / n), 0, -math.sin(2 * math.pi * i / n)), (2.0 * i / n, .72 + .06 * j)) for i in range(n + 1)] for j, y in enumerate((0, -.45))]
+        m.grid(inner)
+    c = m.add((0, s * (HALF - .16), 0), (0, s, 0), (.5, .90))  # the hollow in the middle, in its own shadow
+    ring = [m.add((R * math.cos(2 * math.pi * i / n), s * (HALF - .16), R * math.sin(2 * math.pi * i / n)), (0, s, 0), (i / n, .90)) for i in range(n + 1)]
+    m.T += [(c, ring[i], ring[i + 1]) for i in range(n)]
+# the free end: leaves the roll along it, falls away in a soft wave, its edge frayed
+K, C, L = 16, 13, 6.4
+fray = [rnd.uniform(-.14, .14) for _ in range(C)]
 for face in (1, -1):
     rows = []
     for k in range(K + 1):
         t = k / K
-        x, z = R * .98 + .25 - 2.6 * t * t, L * t
-        dx, dz = -5.2 * t / L, 1.0
-        q = math.hypot(dx, dz); n = (dz / q * face, 0, -dx / q * face)
-        rows.append([add((x + .06 * n[0], y, z + .06 * n[2]), n, (t * 1.4, .02 if y < 0 else .48)) for y in (-HALF * .94, HALF * .94)])
-    for a, b in zip(rows, rows[1:]):
-        T += [(a[0], b[0], a[1]), (a[1], b[0], b[1])] if face < 0 else [(a[0], a[1], b[0]), (a[1], b[1], b[0])]
-for i, (a, b, c) in enumerate(T):  # every face turned the way of its normals
-    p, q, r = V[a], V[b], V[c]
-    e, f = [q[k] - p[k] for k in range(3)], [r[k] - p[k] for k in range(3)]
-    g = (e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0])
-    if sum(g[k] * NO[a][k] for k in range(3)) < 0:
-        T[i] = (a, c, b)
+        row = []
+        for c in range(C):
+            y = -HALF * .97 + 2 * HALF * .97 * c / (C - 1); l = L * t + (fray[c] if k == K else 0)
+            bend = -1.9 * t * t + .28 * math.sin(t * 5.2) + .10 * math.sin(y * 1.1 + t * 3) * t
+            row.append((R + .03 + bend + .025 * face, y * (1 - .05 * t), l * (1 - .10 * t)))
+        rows.append(row)
+    m.smooth(rows, lambda r, c: (1.4 * r / K, .01 + .48 * c / (C - 1)), flip=face < 0)
 
-
-def dds(path, pixel, size=128):  # uncompressed BGRA, with its smaller sizes
-    img = [[pixel(x, y, size) for x in range(size)] for y in range(size)]
-    levels = []
-    while True:
-        levels.append(b''.join(bytes((p[2], p[1], p[0], p[3])) for row in img for p in row))
-        n = len(img)
-        if n == 1:
-            break
-        img = [[tuple(sum(img[2 * y + j][2 * x + i][k] for i in (0, 1) for j in (0, 1)) // 4 for k in range(4)) for x in range(n // 2)] for y in range(n // 2)]
-    head = b'DDS ' + struct.pack('<7I', 124, 0x2100F, size, size, size * 4, 0, len(levels)) + b'\0' * 44 + struct.pack('<8I', 32, 0x41, 0, 32, 0xFF0000, 0xFF00, 0xFF, 0xFF000000) + struct.pack('<5I', 0x401008, 0, 0, 0, 0)
-    assert len(head) == 128
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(head + b''.join(levels))
-
-
-rnd = random.Random(7)
-noise = [[rnd.random() for _ in range(128)] for _ in range(128)]
-
-
-def shade(x, y, n):  # 0 to 1
-    if y < n // 2:
-        return .93 + .05 * ((x // 2 + y // 2) % 2) - .05 * noise[y][x] - (.10 if y in (1, 2, n // 2 - 3, n // 2 - 2) else 0)  # threads, the edges sewn
-    d = math.hypot(x - n * .25, y - n * .75) / (n * .23)
-    return .80 + .14 * (.5 + .5 * math.cos(d * 7 * 2 * math.pi)) - .04 * noise[y][x]
-
-
-def colour(x, y, n):
-    s = max(0., min(1., shade(x, y, n)))
-    return int(246 * s), int(241 * s), int(228 * s), 255
-
-
-def normal(x, y, n):
-    c = lambda v: max(0, min(255, int(v)))
-    gx, gy = shade((x + 1) % n, y, n) - shade(x - 1, y, n), shade(x, (y + 1) % n, n) - shade(x, y - 1, n)
-    return c(128 - 200 * gx), c(128 - 200 * gy), 250, 20  # its alpha: hardly shines
-
-
-dds(out / 'textures/PCS/BandageRoll.dds', colour)
-dds(out / 'textures/PCS/BandageRoll_n.dds', normal)
-
-from pyn.pynifly import NifFile  # noqa: E402
-target = out / 'meshes/PCS/BandageRoll.nif'
-target.parent.mkdir(parents=True, exist_ok=True)
-nif = NifFile()
-nif.initialize('SKYRIMSE', str(target), 'BSFadeNode', 'BandageRoll')
-shape = nif.createShapeFromData('PCSRoll', V, T, U, NO)
-shape.set_texture('Diffuse', 'textures\\PCS\\BandageRoll.dds')
-shape.set_texture('Normal', 'textures\\PCS\\BandageRoll_n.dds')
-shape.save_shader_attributes()
-nif.save()
-
-again = NifFile(str(target))  # read again: what the game will read
-s = again.shapes[0]
-print(again.game, again.root.blockname, s.name, s.blockname, len(s.verts), 'verts', len(s.tris), 'tris', dict(s.textures))
-print('box', [round(min(v[k] for v in s.verts), 1) for k in range(3)], [round(max(v[k] for v in s.verts), 1) for k in range(3)])
+y, x = np.mgrid[0:S, 0:S]
+fine, big = noise(S, 128, 128, 1, 2), noise(S, 6, 6, 2)
+wx, wy = 1.5 * noise(S, 8, 32, 3), 1.5 * noise(S, 32, 8, 4)
+P = 64  # threads across the picture
+th = lambda q: .5 + .5 * np.cos(2 * math.pi * q)
+u, v = x / S * P + .25 * wx, y / S * P + .25 * wy
+over = ((np.floor(u) + np.floor(v)) % 2)  # which thread is on top
+weave = np.where(over > 0, th(u + .5) * (.55 + .45 * th((v + .5))), th(v + .5) * (.55 + .45 * th(u + .5)))
+slub = step(.60, .80, noise(S, 6, 128, 8, 2)) * .5 + step(.60, .80, noise(S, 128, 6, 9, 2)) * .5  # thicker threads
+crease = step(.50, .80, noise(S, 4, 26, 12, 2))  # along the cloth, where it was pulled tight
+s_ = .80 + .16 * weave + .05 * slub - .05 * fine - .13 * crease
+hem = np.minimum(y, S // 2 - 1 - y) / (S / 2)
+s_ = np.where(y < S // 2, s_ * (.86 + .14 * step(.0, .02, hem)) * (1 - .10 * np.exp(-((hem - .045) / .008) ** 2)), s_)
+ends = (y >= S // 2) & (y < S * .635)  # the edge of a turn seen from the side: threads cut across, darker towards the next one
+s_ = np.where(ends, (1.0 - .26 * step(.555, .625, y / S)) * (.86 + .14 * th(u)), s_)
+s_ = np.where((y >= S * .635) & (y < S * .80), .80 + .10 * weave, s_)
+s_ = np.where(y >= S * .80, .60, s_)
+rgb = mix(np.full((S, S, 3), (204, 187, 156.)), np.full((S, S, 3), (240, 227, 199.)), big) * s_[..., None]
+dds(out / 'textures/PCS/BandageRoll.dds', np.dstack([rgb, np.full((S, S), 255.)]))
+dds(out / 'textures/PCS/BandageRoll_n.dds', normals(.16 * weave + .06 * slub - .22 * crease, 3.0, 12.))
+m.save(out / 'meshes/PCS/BandageRoll.nif', 'BandageRoll', 'PCSRoll', 'BandageRoll')

@@ -75,7 +75,7 @@ float PCS_Torn(float3 mp, float a_px, float4 P, float4 A, float4 N, float4 S)
 	[branch] if (a0 > 0.02)
 	{
 		const float wet = PCS_Blood(mp, d, N.xyz, A.xyz, L, S.y) * S.z, smear = exp(-pow(max(e, 0.0) / 0.5, 2.0)) * smoothstep(0.44, 0.64, mid) * lay;
-		PCS_Paint(lerp(float3(0.27, 0.030, 0.026), float3(0.15, 0.022, 0.018), fine), max(0.9 * wet, 0.75 * smear) * a0);
+		PCS_Paint(lerp(float3(0.27, 0.030, 0.026), float3(0.15, 0.022, 0.018), fine), max(0.9 * wet, 0.75 * smear * PCS_Dry) * a0);
 	}
 	const float shade = exp(-pow(e / 0.42, 2.0)) * smoothstep(-0.3, 0.6, d.z / max(L, 0.5)) * in_;      // the skin above throws its shade in
 	PCS_Paint(lerp(float3(0.17, 0.024, 0.022), float3(0.40, 0.085, 0.068), saturate(1.6 * fibre - 0.3)), in_ * a0);

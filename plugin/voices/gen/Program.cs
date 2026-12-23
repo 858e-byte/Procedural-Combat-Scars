@@ -19,9 +19,19 @@ string[] kinds = { "fresh", "burn", "poison", "bandage", "face", "veteran", "rep
     "light", "deep", "leg", "arm", "body", "back", "head", "beast", "frost", "shock", "acid", "infected", "healing", "bruise", "again", "dragonborn",
     "guard", "soldier", "follower", "inn", "trade", "healer", "mock", "dislike", "kind", "friend", "spouse", "housecarl", "admire", "reply_mock",
     // 0.9.39: what struck
-    "arrow", "blade", "axe", "blunt" };
+    "arrow", "blade", "axe", "blunt",
+    // 0.9.42: in a fight
+    "foe", "foe_hard", "ally", "ally_hard",
+    // 0.9.44: an enemy the player has just wounded
+    "hurt", "hurt_hard",
+    // 0.9.45: an enemy who gives up, or runs; a follower wounded (mate_you: by the player); about one wound (RemarkAbout.h: said word for word)
+    "yield", "flee", "mate", "mate_hard", "mate_you", "about" };
 // 0.9.39: what a line may ask (its 4th column), as bits
-string[] needs = { "bleeds", "leg", "arm", "head", "blade", "axe", "arrow", "hammer", "fist", "hooves", "steel", "bite", "claws", "scars", "smith", "apothecary", "goods", "home", "inside", "outside", "town", "snow", "nord" };
+string[] needs = { "bleeds", "leg", "arm", "head", "blade", "axe", "arrow", "hammer", "fist", "hooves", "steel", "bite", "claws", "scars", "smith", "apothecary", "goods", "home", "inside", "outside", "town", "snow", "nord",
+    // 0.9.42: in a fight: 4 open wounds or more, less than a third of the health left
+    "many", "weak",
+    // 0.9.44: the spell that made it
+    "fire", "frost", "shock" };
 uint Bits(string[] r, bool not) => r.Length < 4 ? 0u : r[3].Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.StartsWith('!') == not).Aggregate(0u, (b, w) =>
     Array.IndexOf(needs, w.TrimStart('!')) is var i && i >= 0 ? b | 1u << i : throw new Exception($"lines.tsv: unknown condition {w}"));
 // --header: only RemarkLines.h, the plugins left as they are (their voices are being made, or only a condition has changed)
@@ -47,10 +57,10 @@ foreach (var r in rows)
 
 Emotion EmotionOf(string k) => k switch
 {
-    "fresh" or "poison" or "beast" => Emotion.Fear,
+    "fresh" or "poison" or "beast" or "ally" or "ally_hard" or "hurt_hard" or "yield" or "flee" or "mate_hard" => Emotion.Fear,
     "deep" or "infected" or "acid" => Emotion.Disgust,
     "mock" or "admire" => Emotion.Happy,
-    "dislike" => Emotion.Anger,
+    "dislike" or "foe" or "foe_hard" or "hurt" or "mate_you" => Emotion.Anger,
     "kind" or "friend" or "spouse" => Emotion.Sad,
     _ => Emotion.Neutral
 };
