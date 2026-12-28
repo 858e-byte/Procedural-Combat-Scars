@@ -128,7 +128,7 @@ namespace PCS::Menu
 			static int form = 0;
 			UI::SliderInt(T("Shape", "Modèle"), &form, 0, static_cast<int>(Forms::kModels) - 1);
 			UI::SameLine();
-			UI::TextDisabled("%s %s", Forms::kAll[form].key, Forms::kAll[form].name);
+			UI::TextDisabled("%s %s", Forms::kAll[form].key, T(Forms::kEnglish[form], Forms::kAll[form].name));
 			if (UI::Button(T("Try this one", "Essayer celui-ci"), UI::ImVec2{ 175.0f, 0.0f }))
 				Do([f = form]() { Scars::TestMore(Forms::kFirst + static_cast<std::uint32_t>(f)); });
 
@@ -165,7 +165,7 @@ namespace PCS::Menu
 				                    v.shape == Rules::kFaceTorn ? T(", face torn", ", visage arraché") :
 				                    v.shape == Rules::kEar ? T(", split ear", ", oreille fendue") : v.shape == Rules::kSplit ? (v.head ? T(", split", ", fendu") : v.age < 1.5f ? T(", open wound", ", plaie ouverte") : "") : "";
 				const std::string more = Rules::IsMore(v.shape) ? std::string(", ") + T(Rules::kMoreNames[v.shape - Rules::kMoreFirst].en, Rules::kMoreNames[v.shape - Rules::kMoreFirst].fr) :
-				                         Forms::Is(v.shape)   ? std::string(", ") + Forms::Name(v.shape) : std::string();
+				                         Forms::Is(v.shape)   ? std::string(", ") + T(Forms::English(v.shape), Forms::Name(v.shape)) : std::string();
 				if (Looks::Is(v.shape))  // 0.9.53: another plugin's
 					UI::Text("%s", (Looks::All().There(v.shape) ? Looks::All().Name(v.shape, Scars::French()) : std::string(T("a mark whose mod is not there", "une marque dont le mod n'est plus là"))).c_str());
 				else

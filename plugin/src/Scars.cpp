@@ -1970,7 +1970,7 @@ namespace PCS::Scars
 						wound.level = (std::min)(wound.level, static_cast<std::uint32_t>(Rules::kSerious));
 					if (Forms::Gore(form))
 						wound.level = Rules::kLasting;
-					moreName = Forms::Name(form);
+					moreName = Forms::English(form);  // the log is in English
 				}
 			}
 		}

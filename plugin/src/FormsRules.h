@@ -7,6 +7,7 @@
 #pragma once
 
 #include "FormsData.h"
+#include "FormsNames.h"
 #include "Magic.h"
 #include "Rules.h"
 
@@ -47,7 +48,8 @@ namespace PCS::Forms
 
 	inline bool        Is(std::uint32_t a_shape) { return a_shape >= kFirst && a_shape < kFirst + kModels; }
 	inline bool        IsBruise(std::uint32_t a_shape) { return a_shape >= kFirst && a_shape < kFirst + 10u; }
-	inline const char* Name(std::uint32_t a_shape) { return Is(a_shape) ? kAll[a_shape - kFirst].name : ""; }
+	inline const char* Name(std::uint32_t a_shape) { return Is(a_shape) ? kAll[a_shape - kFirst].name : ""; }  // in French
+	inline const char* English(std::uint32_t a_shape) { return Is(a_shape) ? kEnglish[a_shape - kFirst] : ""; }
 	inline bool        Gore(std::uint32_t a_shape) { return a_shape >= kFirst + 60u; }
 
 	// one of those from a_from to a_to (models) whose causes meet a_bits; a_head: the head's own, else none of them. 0: none
