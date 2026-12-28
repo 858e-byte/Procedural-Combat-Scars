@@ -150,14 +150,15 @@ namespace PCS::SaveFormat
 			at = start + size;
 			const float all[]{ m.w[0], m.w[1], m.w[2], m.span, m.turn[0], m.turn[1], m.half, m.wide, m.deep, m.age, m.seed, m.strength, m.born, m.rate, m.care, m.cared };
 			const bool  fine = std::all_of(std::begin(all), std::end(all), [](float x) { return std::isfinite(x); }) && Skin::Sane(m.at) && std::fabs(Skin::Len(m.way) - 1) < 0.05f &&
-			                  std::fabs(Skin::Len(m.face) - 1) < 0.05f && m.half > 0.05f && m.half < 80 && std::isfinite(Skin::Dot(m.from, m.from)) && m.wide > 0 && m.wide < 10 && (m.chop <= 30 || (m.chop >= 40 && m.chop < 220));  // 26 to 28 (0.9.7), 29 and 30 (0.9.14), 40 to 58 (0.9.8), 100 to 219 (0.9.9)
+			                  std::fabs(Skin::Len(m.face) - 1) < 0.05f && m.half > 0.05f && m.half < 80 && std::isfinite(Skin::Dot(m.from, m.from)) && m.wide > 0 && m.wide < 10 && (m.chop <= 30 || (m.chop >= 40 && m.chop < 284));  // 26 to 28 (0.9.7), 29 and 30 (0.9.14), 40 to 58 (0.9.8), 100 to 219 (0.9.9), 220 to 283 (0.9.53: Looks.h)
 			if (!fine) {
 				++o_bad;
 				continue;
 			}
 			m.age = std::clamp(m.age, 0.0f, 3.0f);
 			m.strength = std::clamp(m.strength, 0.0f, 1.0f);
-			m.deep = m.chop >= 5 && m.chop < 21 ? std::clamp(m.deep, 0.0f, 511.0f) : std::clamp(m.deep, 0.5f, 20.0f);  // a spell's reach + 8 x covered + 256: along a cut (0.9.4)
+			m.deep = m.chop >= 220 && m.deep > 1000.0f ? std::clamp(std::floor(m.deep), 65536.0f, 2097151.0f) :  // 0.9.53: the girth of the body (Looks::Told)
+			         m.chop >= 5 && m.chop < 21 ? std::clamp(m.deep, 0.0f, 511.0f) : std::clamp(m.deep, 0.5f, 20.0f);  // a spell's reach + 8 x covered + 256: along a cut (0.9.4)
 			m.family = m.family < -1 || m.family > 63 ? -1 : m.family;
 			m.level = (std::min)(m.level, 2u);
 			m.rate = std::clamp(m.rate, 1.0f, 6.0f);
@@ -168,7 +169,7 @@ namespace PCS::SaveFormat
 			for (auto* text : { m.by.data(), m.with.data(), m.where.data() })
 				text[39] = 0;  // always ended
 			m.when.back() = 0;
-			m.cause &= Skin::Mark::kSilver | Skin::Mark::kWashed;
+			m.cause &= Skin::Mark::kSilver | Skin::Mark::kWashed | (m.rate > 1.01f ? Skin::Mark::kBrown : 0u);  // 0.9.60: an older DLL leaves the brown out: white again
 			m.wrapped = std::isfinite(m.wrapped) ? m.wrapped : Skin::kNotTold;
 			out.push_back(m);
 		}

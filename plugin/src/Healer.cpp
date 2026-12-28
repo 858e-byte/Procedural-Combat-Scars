@@ -3,8 +3,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "Healer.h"
 
+#include "Note.h"
 #include "Scars.h"
 #include "Settings.h"
+#include "Words.h"
 
 #include <mutex>
 
@@ -15,7 +17,7 @@ namespace PCS::Healer
 		std::mutex g_lock;
 		Offer      g_offer;
 
-		const char* T(const char* a_en, const char* a_fr) { return Scars::French() ? a_fr : a_en; }
+		using Words::T;
 
 		// a temple's priest (the factions Remarks.cpp knows), or one who sells potions and ingredients (an apothecary's vendor faction)
 		bool Heals(RE::Actor* a)
@@ -101,7 +103,7 @@ namespace PCS::Healer
 		if (!player || !healer || !gold || !n)
 			return;
 		if (o.gold < price) {
-			RE::SendHUDMessage::ShowHUDMessage(std::format("{} ({} / {})", T("Not enough gold", "Pas assez d'or"), o.gold, price).c_str());
+			Note(std::format("{} ({} / {})", T("Not enough gold", "Pas assez d'or"), o.gold, price));
 			return;
 		}
 		int done = 0;
@@ -112,8 +114,8 @@ namespace PCS::Healer
 			return;
 		player->RemoveItem(gold, price, RE::ITEM_REMOVE_REASON::kRemove, nullptr, healer);
 		RE::PlaySound("ITMGoldDown");
-		RE::SendHUDMessage::ShowHUDMessage(std::format("{} {} ({} {})", healer->GetDisplayFullName(), a_scars ? T("treats your scars", "soigne tes cicatrices") : T("cleans and bandages your wounds", "nettoie et bande tes plaies"), price,
-			T("gold", "or")).c_str());
+		Note(std::format("{} {} ({} {})", healer->GetDisplayFullName(), a_scars ? T("treats your scars", "soigne tes cicatrices") : T("cleans and bandages your wounds", "nettoie et bande tes plaies"), price,
+			T("gold", "or")));
 		logger::info("healer: {:08X} {} ({} done) for {} gold", o.who, a_scars ? "treats the scars" : "bandages the wounds", done, price);
 		Tick();
 	}

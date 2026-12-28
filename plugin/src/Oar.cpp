@@ -276,6 +276,7 @@ namespace PCS::Oar
 			std::atomic<std::int64_t> from{ 0 };
 			int                       wait = 0;      // main thread
 			bool                      held = false;  // main thread: something is in the hand
+			bool                      brown = false; // main thread, 0.9.60: a brown roll
 		};
 		std::array<Act, 8> g_acts;
 		Act*               ActOf(RE::FormID a_who)
@@ -410,7 +411,7 @@ namespace PCS::Oar
 		g_now = std::move(now);
 	}
 
-	void Treating(int a_what, const Skin::Mark& a_mark, RE::FormID a_who)
+	void Treating(int a_what, const Skin::Mark& a_mark, RE::FormID a_who, bool a_brown)
 	{
 		auto* a = ActOf(a_who);
 		for (auto& x : g_acts)
@@ -424,6 +425,7 @@ namespace PCS::Oar
 		a->fine = Fine::Of(a_mark);
 		a->side = Fine::Side(a_mark);
 		a->wait = 12;
+		a->brown = a_brown;
 		a->from = 0;
 		a->what = a_what;
 	}
@@ -459,7 +461,7 @@ namespace PCS::Oar
 				Roll::Show(who, Roll::What::kPot, part == Rules::kLegs || part == Rules::kFeet || part == Rules::kHead ? left : !left);
 			else {
 				const bool limb = part == Rules::kArms || part == Rules::kHands || part == Rules::kLegs || part == Rules::kFeet;
-				Roll::Show(who, Roll::What::kCloth, limb && left);  // the hand that goes round: the other side's
+				Roll::Show(who, a.brown ? Roll::What::kBrown : Roll::What::kCloth, limb && left);  // the hand that goes round: the other side's
 			}
 		}
 	}

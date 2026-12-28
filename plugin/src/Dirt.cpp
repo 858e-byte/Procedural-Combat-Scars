@@ -4,9 +4,11 @@
 #include "Dirt.h"
 
 #include "Infection.h"
+#include "Note.h"
 #include "Rules.h"
 #include "Scars.h"
 #include "Settings.h"
+#include "Words.h"
 
 #include <algorithm>
 #include <atomic>
@@ -52,8 +54,8 @@ namespace PCS::Dirt
 		int               g_bled = 0;
 		Clock::time_point g_bledAt{}, g_said{};
 
-		const char* T(const char* a_en, const char* a_fr) { return Scars::French() ? a_fr : a_en; }
-		void        Tell(const char* a_text) { RE::SendHUDMessage::ShowHUDMessage(a_text); }
+		using Words::T;
+		void        Tell(const char* a_text) { Note(a_text); }
 		float       Roll()
 		{
 			static std::mt19937 rng{ std::random_device{}() };

@@ -25,6 +25,11 @@ namespace PCS::Render
 	void InstallHooks();
 	void LogStats();
 
+	// 0.9.61: all that painting needs, made now: as a game loads or begins, behind its loading screen. Left to the first wound painted, it
+	// held the game for two seconds in the middle of a fight, the first time after an update that changed the painting shaders. Made once:
+	// the next calls do nothing. Not ready (no noise yet after four seconds): the first painting makes it, as before
+	void Prepare();
+
 	// main thread. Paints the scars of a skin, into io_to when it has the right size. False: not ready yet (the game starts), ask again
 	bool Paint(const Skin::Mesh& a_mesh, std::shared_ptr<Bake::Geometry>& io_loaded, const Bake::Data& a_data, int a_most, float a_fine, std::shared_ptr<Bake::Target>& io_to, Bake::Area a_where = {}, float* o_share = nullptr);
 

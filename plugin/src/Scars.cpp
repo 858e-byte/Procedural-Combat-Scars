@@ -11,12 +11,15 @@
 #include "Healer.h"
 #include "MalusApply.h"
 #include "Melt.h"
+#include "Mend.h"
+#include "Neck.h"
 #include "Oar.h"
 #include "Remarks.h"
 #include "Places.h"
 #include "Render.h"
 #include "SaveFormat.h"
 #include "Settings.h"
+#include "Words.h"
 #include "Sprint.h"
 
 #include <deque>
@@ -42,7 +45,7 @@ namespace PCS::Scars
 		std::uint64_t          g_blowCount = 0;
 		std::vector<View> g_view;
 
-		void Tell(const char* a_en, const char* a_fr) { RE::SendHUDMessage::ShowHUDMessage(French() ? a_fr : a_en); }
+		void Tell(const char* a_en, const char* a_fr) { RE::SendHUDMessage::ShowHUDMessage(Words::T(a_en, a_fr)); }
 
 		std::string Lower(const char* a_s)
 		{
@@ -73,12 +76,21 @@ namespace PCS::Scars
 			kOverlay,
 			kFur  // 0.9.12: a beast's fur shell, laid out as its skin: shows the skin's paint, the wound seen through the coat
 		};
+		// 0.9.55: Dynamic Character Modifier Framework (its source: src/apply/Overlay.h, Skin.cpp): its layers are copies of the skin under them,
+		// "DCMF Overlay <slot>.<item>", with a body's material even on a face; and a body whose tone it puts in a map (Dynamic Sun Exposure's
+		// tan) is given a face's material, and this extra data
+		bool IsDcmf(RE::BSGeometry* a_geom) { return Lower(a_geom->name.c_str()).starts_with("dcmf overlay "); }
 		bool IsHead(RE::BSGeometry* a_geom)
 		{
 			if (Lower(a_geom->name.c_str()).starts_with("face ["))
 				return true;  // RaceMenu's paints on it
+			if (IsDcmf(a_geom))
+				return netimmerse_cast<RE::BSDynamicTriShape*>(a_geom) != nullptr;  // the copy of a face moves as the face does
 			auto* lsp = netimmerse_cast<RE::BSLightingShaderProperty*>(a_geom->GetGeometryRuntimeData().shaderProperty.get());
-			return lsp && IsGameMaterial(lsp->material) && lsp->material->GetFeature() == RE::BSShaderMaterial::Feature::kFaceGen;
+			if (!lsp || !IsGameMaterial(lsp->material) || lsp->material->GetFeature() != RE::BSShaderMaterial::Feature::kFaceGen)
+				return false;
+			static const auto* tinted = new RE::BSFixedString("DCMF Tint Map");
+			return !a_geom->HasExtraData(*tinted) || netimmerse_cast<RE::BSDynamicTriShape*>(a_geom);  // a face that moves is a face, tinted or not
 		}
 		// 0.9.10: the one worked on now is an animal or a monster: its whole skinned body is skin, whatever its material
 		bool g_beast = false;
@@ -115,6 +127,8 @@ namespace PCS::Scars
 		Part PartOf(RE::BSGeometry* a_geom)
 		{
 			const auto name = Lower(a_geom->name.c_str());
+			if (IsDcmf(a_geom))
+				return Part::kOverlay;  // 0.9.55: before all else: the rest of the name is the player's
 			// 0.9.41: the separate genital pieces of 3BA, SoftBody, SOS, TRX...: never the skin a blow marks (a log with SoftBody:
 			// under a fur armour, the blows to the trunk went onto '3BA_Anus' and '3BA_Vagina', left bare by the armour; armour off, the body
 			// 'Softbody' took none of them back, they stayed on its '2Anus', '2Vagina'). Their skin is the body's: what is on the body shows there
@@ -169,6 +183,8 @@ namespace PCS::Scars
 			if (!lsp || !IsGameMaterial(lsp->material))
 				return false;
 			const auto* m = static_cast<const RE::BSLightingShaderMaterialBase*>(lsp->material);
+			if (IsDcmf(a_geom))
+				return m->materialAlpha < 0.004f;  // 0.9.55: shown by its alpha
 			const auto  name = m->diffuseTexture ? Lower(m->diffuseTexture->name.c_str()) : std::string();
 			return name.find("overlays") != std::string::npos && name.ends_with("default.dds");
 		}
@@ -325,6 +341,30 @@ namespace PCS::Scars
 		};
 		RE::Actor* Self();     // the one whose scars are worked on
 		bool       IsOther();  // not the player
+		// is it laid on that skin's own texture: its points against the 8 nearest of the skin's, within 8 units (a beast's outermost fur
+		// shell lies some 5 out): one with nearly its uv (0.04) is a match; 7 in 10 make it so (checked on the bear, cow, dog, sabre cat: every
+		// shell; a troll's fur, a horker's: none). 0.9.55: a tattoo's layer too. 0.9.56: a texture repeats, a whole turn apart is the same place:
+		// a wolf is laid on it from 0 to 2, and five of its eleven furs were left out for that, clean over the wound (0.54 to 0.69; now 0.88 up)
+		bool SameTexture(const Skin::Mesh& a_over, const Skin::Mesh& a_skin)
+		{
+			if (a_over.uv.size() < 2 * a_over.pos.size() || a_skin.uv.size() < 2 * a_skin.pos.size())
+				return false;
+			const auto apart = [](float a, float b) { return std::fabs(a - b - std::round(a - b)); };
+			int        n = 0, same = 0;
+			for (std::size_t v = 0; v < a_over.pos.size(); v += (std::max)(std::size_t{ 1 }, a_over.pos.size() / 40), ++n) {
+				std::array<std::pair<float, std::size_t>, 8> closest;
+				closest.fill({ 64.0f, 0 });
+				for (std::size_t w = 0; w < a_skin.pos.size(); ++w)
+					if (const auto e = a_over.pos[v] - a_skin.pos[w]; Skin::Dot(e, e) < closest.back().first) {
+						closest.back() = { Skin::Dot(e, e), w };
+						std::ranges::sort(closest);
+					}
+				same += std::ranges::any_of(closest, [&](const auto& c) {
+					return c.first < 64.0f && apart(a_over.uv[2 * v], a_skin.uv[2 * c.second]) < 0.04f && apart(a_over.uv[2 * v + 1], a_skin.uv[2 * c.second + 1]) < 0.04f;
+				});
+			}
+			return n && same * 10 >= n * 7;
+		}
 		// 0.9.11: a beast's body, not the fur over it. In creatures' NIFs the body is opaque (BearNew, highlandcow, a troll's
 		// "body", horse:0, SabreCat, a draugr's Body_L) and the fur is 16 to 20 shells drawn with an alpha test over it, or fur cards,
 		// hair, beards. Some have no opaque body (a wolf, a goat, a dragon, a vampire lord): then what is named as fur is left out,
@@ -380,9 +420,6 @@ namespace PCS::Scars
 			// with the body's very uv there; a fur card (a wolf's "Fur") has others, and is left out. Found once for each shell
 			static std::unordered_map<const RE::BSGeometry*, std::pair<const void*, std::uint64_t>> furOf;
 			std::vector<std::pair<std::uint64_t, std::shared_ptr<Skin::Mesh>>>                    bodies;
-			const auto body = [&](std::size_t i) -> const Skin::Mesh* {
-				return i < bodies.size() ? bodies[i].second.get() : nullptr;
-			};
 			bool read = false;  // the bodies are read only when a shell is new
 			for (auto& a : io) {
 				if (a.part != Part::kSkin || !out(a))
@@ -398,27 +435,9 @@ namespace PCS::Scars
 					std::uint64_t host = 0;
 					Skin::Mesh    m;
 					if (!Read(a.geom.get(), m) && !m.uv.empty())
-						for (std::size_t b = 0; b < bodies.size() && !host; ++b) {
-							const auto* bm = body(b);
-							int         n = 0, same = 0;
-							// the shell's points against the 8 nearest of the body's, within 8 units (the outermost shell lies some 5 out):
-							// one with nearly its uv (0.04) is a match; 7 in 10 make it a shell of that body (checked on the bear, cow, dog,
-							// sabre cat: every shell; a troll's fur, a horker's: none)
-							for (std::size_t v = 0; v < m.pos.size(); v += (std::max)(std::size_t{ 1 }, m.pos.size() / 40), ++n) {
-								std::array<std::pair<float, std::size_t>, 8> closest;
-								closest.fill({ 64.0f, 0 });
-								for (std::size_t w = 0; w < bm->pos.size(); ++w)
-									if (const auto e = m.pos[v] - bm->pos[w]; Skin::Dot(e, e) < closest.back().first) {
-										closest.back() = { Skin::Dot(e, e), w };
-										std::ranges::sort(closest);
-									}
-								same += std::ranges::any_of(closest, [&](const auto& c) {
-									return c.first < 64.0f && std::fabs(m.uv[2 * v] - bm->uv[2 * c.second]) < 0.04f && std::fabs(m.uv[2 * v + 1] - bm->uv[2 * c.second + 1]) < 0.04f;
-								});
-							}
-							if (n && same * 10 >= n * 7)
+						for (std::size_t b = 0; b < bodies.size() && !host; ++b)
+							if (SameTexture(m, *bodies[b].second))
 								host = bodies[b].first;
-						}
 					if (furOf.size() > 512)
 						furOf.clear();
 					it = furOf.insert_or_assign(a.geom.get(), std::pair{ parts, host }).first;
@@ -459,7 +478,7 @@ namespace PCS::Scars
 			if (g_beast)
 				BeastOnly(out);
 			// the skins a scar can be made on first: they tell the others where it is now
-			std::ranges::stable_sort(out, {}, [](const Shown& s) { return (s.first ? 2 : 0) + (s.part != Part::kSkin ? 1 : 0); });
+			std::ranges::stable_sort(out, {}, [](const Shown& s) { return (s.first ? 4 : 0) + (s.part != Part::kSkin ? 2 : 0) + (s.head ? 1 : 0); });  // 0.9.57: a body before its head (Neck.h)
 			return out;
 		}
 
@@ -488,6 +507,9 @@ namespace PCS::Scars
 			// 0.9.10: a face, read again only when its marks change, or every half minute (it was each second: 30 to 50 ms with 96 marks)
 			std::chrono::steady_clock::time_point               read{};
 			const Skin::Mesh*                                   loadedOf = nullptr;  // the reading the graphics card has
+			// 0.9.55: a tattoo with other counts than its skin's: that skin's kind (0: none), as looked for among those skins
+			std::uint64_t                                       host = 0, among = 0;
+			std::chrono::steady_clock::time_point               shaped{};  // when it was last seen in another shape
 		};
 
 		// one who has scars: the player, or another. Main thread. What follows works on g_me; Scope says who that is
@@ -506,6 +528,7 @@ namespace PCS::Scars
 			float                                           pace = -1.0f;   // the speed its marks' days are told by; < 0: not told yet
 			float                                           base = -1.0f;   // 0.9.41: and a human's (its banes' wounds), as last told
 			float                                           keeps = 1.0f;   // and the share of deep ones that stay
+			std::unordered_map<std::uint32_t, Skin::Placed> neck;           // 0.9.57: a mark near the neck's seam -> where its own side's skin shows it (Neck.h)
 			std::set<std::uint32_t>                         onShow;         // 0.9.39: the marks laid on a skin drawn now (not under what is worn)
 			std::shared_ptr<Render::Snapshot>               drawn;
 			using Time = std::chrono::steady_clock::time_point;
@@ -672,14 +695,28 @@ namespace PCS::Scars
 			return h;
 		}
 
+		// 0.9.57: where a mark is on its own side of the neck's seam, as last shown there; where it was made, when it is on no skin seen yet
+		Skin::Placed OwnSide(const Skin::Mark& m)
+		{
+			const auto it = g_me->neck.find(m.id);
+			return it != g_me->neck.end() ? it->second : Skin::Placed{ m.at, m.way, m.face, m.half, m.wide };
+		}
+		bool Crosses(const Skin::Mark& m, const Skin::Placed& a_at)
+		{
+			return !g_beast && Neck::Near(m) && (m.head || (Settings::Get().For(Group()).parts & 1)) && Neck::Crosses(m, a_at);
+		}
+
 		// which marks there are, and where: a mark that moved is placed again on the other skins
 		std::uint64_t MarksPrint(bool a_head)  // the head's apart: they move with its face every second
 		{
 			std::uint64_t h = 7;
 			for (auto& m : g_me->marks) {
-				if ((m.head != 0) != a_head)
-					continue;
-				h = (h ^ PrintOf(m)) * 1099511628211ull;
+				if ((m.head != 0) == a_head)
+					h = (h ^ PrintOf(m)) * 1099511628211ull;
+				else if (Neck::Near(m)) {
+					if (const auto at = OwnSide(m); Crosses(m, at))  // 0.9.55: not again each time the face moves
+						h = ((h ^ Neck::PrintOf(at, m.head != 0)) * 1099511628211ull ^ m.id) * 1099511628211ull;
+				}
 			}
 			return h;
 		}
@@ -1301,18 +1338,14 @@ namespace PCS::Scars
 
 	bool French()
 	{
-		static const bool is = []() {
-			auto* s = RE::GetINISetting("sLanguage:General");
-			return s && s->GetType() == RE::Setting::Type::kString && s->GetString() && _stricmp(s->GetString(), "FRENCH") == 0;
-		}();
-		return is;
+		return Words::French();
 	}
 
 	const char* PlaceName(int a_place)
 	{
 		if (a_place < 0 || a_place >= kPlaces)
 			return "?";
-		return French() ? Places::kAll[a_place].fr : Places::kAll[a_place].en;
+		return Words::T(Places::kAll[a_place].en, Places::kAll[a_place].fr);
 	}
 
 	std::vector<View> List()
@@ -1357,7 +1390,7 @@ namespace PCS::Scars
 		Skin::Mark k = Places::Start(s);
 		k.id = g_next;
 		k.place = static_cast<std::uint32_t>(a_place) + 1;
-		k.seed = static_cast<float>(k.id % 97) * 1.37f;
+		k.seed = std::fmod(static_cast<float>(k.id) * 1.37f, 97.0f);  // 0.9.59: under 97, as the others: it was up to 131, read as another dressing
 		if (best.tri < 0 || !Skin::Tie(on, best, s.way, k)) {
 			logger::info("scar: '{}' not made: {}", s.en, why);
 			Tell("No bare skin there: take the armour off", "Pas de peau visible ici : enlève l'armure");
@@ -1410,6 +1443,23 @@ namespace PCS::Scars
 		return Rules::Strong(boss, a->HasKeywordString("ActorTypeDragon"), a->GetLevel(), me->GetLevel(), Settings::Get().strongerBy);
 	}
 
+	// 0.9.61: [Blows] bByHealth: how bad a wound may be at most, by the health left after it (Rules::LimitAt), and what that leaves of the settings
+	static Rules::Limit LimitBy(Settings& io, float a_left)
+	{
+		const auto limit = io.byHealth ? Rules::LimitAt(a_left) : Rules::kNoLimit;
+		if (limit != Rules::kNoLimit)
+			io.gore = 0;
+		if (limit == Rules::kSmallOnly) {
+			io.gaping = io.goreFace = false;  // the wounds of the face with it: a broken nose, a gash
+			io.spread = 0.0f;                 // no second one elsewhere
+		}
+		return limit;
+	}
+	static const char* Said(Rules::Limit a_limit)  // for the log
+	{
+		return a_limit == Rules::kSmallOnly ? ", small at most by the health left" : a_limit == Rules::kNoGore ? ", serious at most by the health left" : "";
+	}
+
 	// 0.9.48: the second wound of a blow, in a frame of its own (Step): all of it within one took 20 to 55 ms
 	static void Again(const Strike& a_s)
 	{
@@ -1420,32 +1470,35 @@ namespace PCS::Scars
 
 	void Take(const Strike& a_s)
 	{
-		const Timer    timer;
-		const Scope    scope(a_s.who);
-		const Settings theirs = ForThem();
-		const auto&    set = theirs;
+		const Timer timer;
+		const Scope scope(a_s.who);
+		Settings    theirs = ForThem();
+		const auto& set = theirs;
 		auto*       player = Self();
 		auto*       race = player ? player->GetRace() : nullptr;
 		if (!race || a_s.blow.weapon < 0 || a_s.blow.weapon >= Rules::kWeapons)
 			return;
 		if (!a_s.who && !HasPersonsBody(race))
 			return BeastForm(race);  // a werewolf's hide, a vampire lord's
-		auto       wound = Rules::Decide(a_s.blow, a_s.test || a_s.extra || a_s.sure ? 0.0f : Roll(), a_s.test ? 1.0f : set.often);
+		const bool given = a_s.given && Looks::Sane(a_s.look);  // 0.9.53: another plugin's mark (Given.h): no luck asked, nothing of ours added
+		auto       struck = a_s.blow;
+		const auto limit = struck.limit = a_s.test || given ? Rules::kNoLimit : LimitBy(theirs, a_s.blow.left);  // 0.9.61
+		auto       wound = Rules::Decide(struck, a_s.test || a_s.extra || a_s.sure ? 0.0f : Roll(), a_s.test ? 1.0f : set.often);
 		auto &                                       last = g_me->last, &lastBig = g_me->lastBig;
 		const auto                                   now = std::chrono::steady_clock::now();
-		const auto                                   blow = NewBlow(a_s.by, a_s.with, French() ? Rules::kNames[a_s.blow.weapon].fr : Rules::kNames[a_s.blow.weapon].en, a_s.blow.hurt, false);
+		const auto                                   blow = NewBlow(a_s.by, a_s.with, Words::T(Rules::kNames[a_s.blow.weapon].en, Rules::kNames[a_s.blow.weapon].fr), a_s.blow.hurt, false);
 		const auto                                   say = [&](const std::string& a_why) {
 			if (set.debugLog)
-				logger::info("  {} (score {:.2f}): {}", Rules::kNames[a_s.blow.weapon].en, wound.score, a_why);
+				logger::info("  {} (score {:.2f}{}): {}", Rules::kNames[a_s.blow.weapon].en, wound.score, Said(limit), a_why);
 			SayBlow(blow, a_why);
 		};
-		if (!wound.make)
+		if (!wound.make && !given)
 			return say("no scar, by luck");
-		if (!a_s.who && !a_s.test && !a_s.extra && set.onlyStrong && !StrongEnough(a_s.by))
+		if (!given && !a_s.who && !a_s.test && !a_s.extra && set.onlyStrong && !StrongEnough(a_s.by))
 			return say("only bosses and much stronger enemies wound you, in the settings");
-		if (!a_s.test && !KindOn(a_s.blow.weapon))
+		if (!a_s.test && !given && !KindOn(a_s.blow.weapon))
 			return say("that kind of wound is off in the settings");
-		if (!a_s.test && !a_s.extra && std::chrono::duration<float>(now - last).count() < set.gap)
+		if (!a_s.test && !a_s.extra && std::chrono::duration<float>(now - last).count() < (given ? (std::min)(set.gap, a_s.sure ? 0.0f : 0.25f) : set.gap))
 			return say("too soon after the last one");
 		const auto start = std::chrono::steady_clock::now();
 
@@ -1514,7 +1567,7 @@ namespace PCS::Scars
 		const auto   bareHead = [&] { return std::ranges::any_of(skins, &Posed::head) && !Helmet(player); };
 		// what the armour stopped may still graze a bare face
 		const auto   graze = [&] {
-			if (a_s.test || a_s.extra || !set.face || !bareHead() || Roll() > 0.20f)
+			if (a_s.test || a_s.extra || given || !set.face || !bareHead() || Roll() > 0.20f)
 				return;
 			Strike more = a_s;
 			more.extra = true;
@@ -1575,7 +1628,7 @@ namespace PCS::Scars
 			const float reach = on >= 0 ? Skin::Dot(at.at - from, in) : 1e9f;
 			if (stopped < 100.0f && stopped < reach - 0.3f) {
 				graze();
-				if (!Rules::Bruises(a_s.blow.weapon, wound.score))
+				if (given || !Rules::Bruises(a_s.blow.weapon, wound.score))
 					return say(std::format("stopped by '{}'", met.by->name));
 				how = "through the armour";
 				bruise = true;
@@ -1646,7 +1699,7 @@ namespace PCS::Scars
 			if (by && worn.dist <= reach && (which < 0 || worn.score < skin.score - 1.5f)) {
 				// the armour was nearer: what it covers is struck through it
 				graze();
-				if (!Rules::Bruises(a_s.blow.weapon, wound.score))
+				if (given || !Rules::Bruises(a_s.blow.weapon, wound.score))
 					return say(std::format("stopped by '{}', nearest to the weapon", by->name));
 				const auto f0 = Skin::Closest(*by->now, by->now->pos[worn.v], {}, 0.5f);
 				if (f0.tri < 0)
@@ -1674,7 +1727,7 @@ namespace PCS::Scars
 			const float  h = player->GetAngleZ();
 			const auto&  t = a_s.toward;
 			const V3     side = Skin::Unit({ t.x * std::cos(h) - t.y * std::sin(h), t.x * std::sin(h) + t.y * std::cos(h), t.z });  // in the player's own axes, as the rest pose
-			const bool drawn = !part && !a_s.test && !arrow && !g_beast;
+			const bool drawn = !part && !a_s.test && !arrow && !g_beast && !(given && a_s.sure);
 			if (drawn) {  // told nothing sure: where most blows land
 				part = Rules::Likely(Roll(), side.y < 0.0f);
 				if (part == Rules::kHead && !bareHead())
@@ -1771,7 +1824,7 @@ namespace PCS::Scars
 			told = false;
 			if (at.tri < 0) {
 				graze();
-				if (a_s.extra || !g_me->bare || !Rules::Bruises(a_s.blow.weapon, wound.score))
+				if (a_s.extra || given || !g_me->bare || !Rules::Bruises(a_s.blow.weapon, wound.score))
 					return say(g_me->bare ? "the armour covers that side" : "the armour covers that side (the body under it was not seen bare yet)");
 				Skin::Found best;
 				const Skin::Scatterer under_(*g_me->bare, facing_, [&](const V3& c, const V3& n) { return part == Rules::kHead || inPart(c, n, false); });
@@ -1796,8 +1849,8 @@ namespace PCS::Scars
 		if (!body.now->pos.empty() && !a_s.test) {
 			const V3   n = Skin::Unit(Skin::TriNormal(*body.now, body.now->tris[at.tri]));
 			const auto a = Rules::AxisOf(a_s.blow.weapon, n, Of(a_s.swing), Of(a_s.blade));
-			stab = a.stab;
-			if (Skin::Len(a.way) > 0.5f) {
+			stab = a.stab && !given;
+			if (Skin::Len(a.way) > 0.5f && !(given && a_s.angle < 999.0f)) {
 				way = Skin::Carry(*body.now, *body.rest, at.tri, a.way);
 				axis = a.from;
 			}
@@ -1811,7 +1864,11 @@ namespace PCS::Scars
 		}
 
 		Skin::Mark k;
-		if (bruise) {  // the skin holds, the blood spreads under it
+		if (given) {  // 0.9.53: theirs, whole; on a head, as large as a head allows, and flat
+			const float s = body.head ? (std::min)(1.0f, 3.2f / a_s.look.half) : 1.0f;
+			wound.size = { a_s.look.half * s, (std::max)(0.3f, a_s.look.wide * (std::max)(s, 0.55f)), 3.0f, a_s.look.shape };
+			wound.level = a_s.look.level;
+		} else if (bruise) {  // the skin holds, the blood spreads under it
 			wound.size = { 0.6f, 0.002f, std::clamp(3.0f + 6.0f * wound.score, 3.5f, 8.0f), Rules::kCrush };
 			wound.level = Rules::kLight;
 		} else if (stab)
@@ -1820,7 +1877,7 @@ namespace PCS::Scars
 			Rules::Gape(wound.size, wound.score);
 		// the face has wounds of its own: most blows on the head that were not told to the finger go to one of them
 		std::string onFace;
-		if (body.head && !bruise && a_s.gore < 0 && (a_s.face >= 0 || (set.goreFace && Roll() < 0.7f))) {
+		if (body.head && !bruise && !given && a_s.gore < 0 && (a_s.face >= 0 || (set.goreFace && Roll() < 0.7f))) {
 			std::vector<std::pair<int, Rules::FaceSpot>> fit;
 			for (int i = 0; i < Rules::kFaceWounds; ++i) {
 				if (a_s.face >= 0 ? i != a_s.face : !(Rules::kFace[i].by >> a_s.blow.weapon & 1u))
@@ -1850,9 +1907,9 @@ namespace PCS::Scars
 				return say("that wound of the face is there already, or the head is not known");
 		}
 		// the worst blows tear, or open to the bone; on the head they split a lip, a brow, an ear
-		if (body.head)
+		if (body.head && !given)
 			Rules::OnHead(wound.size);
-		const bool may = onFace.empty() && !bruise && !stab && !a_s.extra && (a_s.gore >= 0 || (set.gore > 0 && (!body.head || set.goreFace)));
+		const bool may = onFace.empty() && !given && !bruise && !stab && !a_s.extra && (a_s.gore >= 0 || (set.gore > 0 && (!body.head || set.goreFace)));
 		if (may) {
 			auto what = a_s.gore == 0 ? Rules::Gore::kTear : a_s.gore == 1 ? Rules::Gore::kDeep : a_s.gore == 4 ? Rules::Gore::kGouge : a_s.gore == 5 ? Rules::Gore::kFlap :
 			            a_s.gore == 6 ? Rules::Gore::kMuscle : a_s.gore == 7 ? Rules::Gore::kFlayed : a_s.gore == 8 ? Rules::Gore::kFaceTorn : a_s.gore > 1 || a_s.test ? Rules::Gore::kNo :
@@ -1891,8 +1948,8 @@ namespace PCS::Scars
 			}
 		}
 		// 0.9.8: the catalogue's wounds (CATALOGUE_PLAIES.md), in the place of a plain one now and then; or the menu's
-		std::string moreName;
-		{
+		std::string moreName = given ? Looks::All().Name(a_s.look.shape, false) : std::string();
+		if (!given) {
 			const auto sh = wound.size.shape;
 			const bool plain = sh == Rules::kCut || sh == Rules::kChop || sh == Rules::kHole || sh == Rules::kRakes || sh == Rules::kFangs;
 			std::uint32_t kind = a_s.more;
@@ -1919,13 +1976,17 @@ namespace PCS::Scars
 		}
 		if (a_s.extra)
 			wound.size.half = (std::min)(wound.size.half, 6.5f);
+		if (!given) {
+			Rules::Shorten(wound.size, limit);     // 0.9.61
+			Rules::Smaller(wound.size, set.size);  // 0.9.55
+		}
 		if (wound.size.shape == Rules::kCrush && !body.head) {
 			wound.size.deep = (std::min)(wound.size.deep, Rules::BruiseMost(Rules::PartAt(at.at, facing, body.head)));
 			// a bruise on a bruise: the same one, worse
 			if (bruise)
 				for (auto& m : g_me->marks)
 					if (Rules::IsBruise(m) && !m.head && m.age < 1.0f && Skin::Len(m.at - at.at) < 5.0f) {
-						m.deep = (std::min)(m.deep + 0.4f, Rules::BruiseMost(Rules::PartAt(m.at, m.face, false)));
+						m.deep = (std::max)(m.deep, (std::min)(m.deep + 0.4f, set.size * Rules::BruiseMost(Rules::PartAt(m.at, m.face, false))));
 						m.born = Today();
 						last = now;
 						say(std::format("bruise {} gets worse", m.id));
@@ -1936,10 +1997,12 @@ namespace PCS::Scars
 		// beside it (and the room is kept)
 		// 0.9.41: and any blow that lands on a scab tears it open (a mace, claws, a point, a blade across it); a sewn one: its stitches burst
 		const bool edged = wound.size.shape == Rules::kCut || wound.size.shape == Rules::kChop || wound.size.shape == Rules::kSplit;
-		if (onFace.empty() && !a_s.test && !a_s.extra)
+		if (onFace.empty() && !a_s.test && !a_s.extra && !given)
 			for (auto& m : g_me->marks) {
 				if ((m.head != 0) != body.head || m.kind != body.rest->Kind() || m.fate == Rules::kKeep)
 					continue;
+				if (m.level > Rules::WorstUnder(limit))
+					continue;  // 0.9.61: a graver one than this blow may leave does not open again for it
 				const V3    d = at.at - m.at;
 				const float t = std::clamp(Skin::Dot(d, m.way), -m.half, m.half);
 				const bool  line = edged && !bruise && !stab && (m.chop == Rules::kCut || m.chop == Rules::kChop || m.chop == Rules::kSplit || m.chop == Rules::kStitched) && m.age >= 0.8f &&
@@ -1950,7 +2013,7 @@ namespace PCS::Scars
 					m.chop = Rules::kCut;  // its stitches burst
 				m.wrapped = Skin::kNotTold;
 				m.soiled = 0.0f;
-				m.cause &= ~static_cast<std::uint32_t>(Skin::Mark::kWashed);  // it bleeds again
+				m.cause &= ~static_cast<std::uint32_t>(Skin::Mark::kWashed | Skin::Mark::kBrown);  // it bleeds again, its bandage off
 				m.level = (std::max)(m.level, wound.level);
 				m.half = (std::max)(m.half, (std::min)(wound.size.half, m.half * 1.4f));
 				m.wide = (std::max)(m.wide, wound.size.wide);
@@ -1968,7 +2031,7 @@ namespace PCS::Scars
 					Remarks::Struck(m, g_me->id, OpenWounds(), a_s.by);  // 0.9.44
 				return Rebuild();
 			}
-		const bool big = wound.size.half > 11.0f;
+		const bool big = wound.size.half > 11.0f && !given;
 		k.head = body.head ? 1 : 0;
 		k.half = wound.size.half;
 		if (big && !a_s.test && std::chrono::duration<float>(now - lastBig).count() < 180.0f)
@@ -1979,7 +2042,8 @@ namespace PCS::Scars
 		k.level = wound.level;
 		k.weapon = a_s.blow.weapon;
 		k.born = Today();
-		Story(k, a_s.by, a_s.with, French() ? Rules::kNames[a_s.blow.weapon].fr : Rules::kNames[a_s.blow.weapon].en);
+		const auto what = given ? Looks::All().Name(k.chop, French()) : std::string(Words::T(Rules::kNames[a_s.blow.weapon].en, Rules::kNames[a_s.blow.weapon].fr));
+		Story(k, a_s.by, a_s.with, what.c_str());
 		k.id = g_next;
 		k.seed = std::fmod(static_cast<float>(k.id) * 1.37f, 97.0f);
 		if (g_beast) {  // 0.9.12: as large as the beast
@@ -1990,6 +2054,11 @@ namespace PCS::Scars
 		}
 		if (!Skin::Tie(*body.rest, at, way, k))
 			return say("the skin is too small there");
+		if (given && a_s.look.around && !body.head && !g_beast)  // 0.9.53: it goes around the limb, or the trunk, as the skin at rest is
+			if (const auto g = Looks::Measure(*body.rest, k.at, k.face, k.way); g.Known()) {
+				k.deep = Looks::Told(g);
+				k.half = (std::min)(k.half, 0.95f * (std::min)(Looks::HalfWay(g.along, g.in), Looks::HalfWay(g.back, g.in)));  // never onto itself
+			}
 		if (auto* no = a_s.test ? nullptr : Allowed(k))
 			return say(no);
 		if (!Room(k))
@@ -1999,9 +2068,11 @@ namespace PCS::Scars
 		if (big)
 			lastBig = now;
 		g_me->marks.push_back(k);
-		if (!IsOther() && !a_s.test && !bruise)
+		if (!IsOther() && !a_s.test && !bruise && !(given && Rules::IsBruise(k)))
 			Dirt::Bled(static_cast<int>(k.level));
-		if (!IsOther() && !a_s.test)
+		if (given)
+			;  // nothing said: the words we have tell of blades, claws, clubs
+		else if (!IsOther() && !a_s.test)
 			Remarks::Wounded(k, a_s.by);  // 0.9.42
 		else if (IsOther() && !a_s.test && (a_s.by == 0x14 || Group() == 1))
 			Remarks::Struck(k, g_me->id, OpenWounds(), a_s.by);  // 0.9.44
@@ -2011,7 +2082,7 @@ namespace PCS::Scars
 			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count(), readMs));
 		Soon(a_s.test);
 		// a fight marks more than the place struck
-		if (!a_s.test && !a_s.extra && !bruise && Roll() < set.spread * (std::min)(1.0f, set.often))
+		if (!a_s.test && !a_s.extra && !bruise && !given && Roll() < set.spread * (std::min)(1.0f, set.often))
 			if (const int there = Rules::Elsewhere(a_s.blow.weapon, Roll()); there && (there != Rules::kHead || set.face)) {
 				Strike more = a_s;
 				more.extra = true;
@@ -2047,6 +2118,56 @@ namespace PCS::Scars
 	}
 
 	bool Known(RE::FormID a_who) { return g_others.contains(a_who) || g_others.size() < kMostOthers; }
+
+	// 0.9.53: another plugin's mark without a blow: as a blow of theirs from a_from's side, on that part of the bare skin
+	bool AddGiven(RE::Actor* a_who, const Looks::Mark& a_look, int a_part, RE::Actor* a_from, float a_angle, float a_age, bool a_keep)
+	{
+		if (!a_who || a_who->IsChild() || !a_who->Is3DLoaded() || !Looks::Sane(a_look) || (!a_who->IsPlayerRef() && !Known(a_who->GetFormID())))
+			return false;
+		const float  h = a_who->GetAngleZ();
+		RE::NiPoint3 toward = a_from && a_from != a_who ? a_from->GetPosition() - a_who->GetPosition() : RE::NiPoint3(std::sin(h), std::cos(h), 0.0f);
+		toward.z = 0.0f;
+		if (toward.Length() < 1e-3f)
+			toward = RE::NiPoint3(std::sin(h), std::cos(h), 0.0f);
+		toward.Unitize();
+		Strike s;
+		s.who = a_who->IsPlayerRef() ? 0 : a_who->GetFormID();
+		s.blow.weapon = Rules::kSword;  // never seen: `look` is all that is left
+		s.blow.hurt = 0.2f;
+		s.toward = toward;
+		s.in = toward * -1.0f;
+		s.part = a_part;
+		s.head = a_part == Rules::kHead;
+		s.angle = a_angle;
+		s.sure = true;
+		s.by = a_from ? a_from->GetFormID() : 0;
+		s.given = true;
+		s.look = a_look;
+		const auto was = Newest();
+		Take(s);
+		if (Newest() == was)
+			return false;
+		const auto  id = Newest();
+		const Scope scope(s.who);
+		if (a_age > 0.0f)
+			SetAge(id, a_age);
+		if (a_keep)
+			SetFate(id, Rules::kKeep);
+		return true;
+	}
+
+	std::uint32_t CountOf(RE::FormID a_who, std::uint32_t a_shape, std::uint32_t* o_fresh)
+	{
+		if (o_fresh)
+			*o_fresh = 0;
+		const auto  other = g_others.find(a_who);
+		const Body* b = !a_who ? &g_player : other != g_others.end() ? &other->second : nullptr;
+		if (!b)
+			return 0;
+		if (o_fresh)
+			*o_fresh = static_cast<std::uint32_t>(std::ranges::count_if(b->marks, [&](const Skin::Mark& m) { return m.chop == a_shape && m.age < 1.0f; }));
+		return static_cast<std::uint32_t>(std::ranges::count(b->marks, a_shape, &Skin::Mark::chop));
+	}
 
 	// 0.9.41: some bandits, guards, soldiers, Forsworn bear old scars already: two or three, healed, kept for life, laid by test blows where their
 	// skin shows (the face, the arms, the chest). The same ones by their id; never a unique, essential or protected person, nor a follower. Their
@@ -2111,7 +2232,7 @@ namespace PCS::Scars
 					m.age = 2.7f + 0.1f * static_cast<float>(k++ % 3);
 					m.strength = 0.8f;
 					Rules::SetBorn(m, Today(), SpeedOf(m), set.realTime);
-					Skin::Name(m.with, French() ? "une vieille blessure" : "an old wound");
+					Skin::Name(m.with, Words::T("an old wound", "une vieille blessure"));
 					Skin::Name(m.by, "");
 				}
 			if (k) {
@@ -2134,9 +2255,9 @@ namespace PCS::Scars
 	void Cast(const Spell& a_s)
 	{
 		const Timer timer;
-		const Scope    scope(a_s.who);
-		const Settings theirs = ForThem();
-		const auto&    set = theirs;
+		const Scope scope(a_s.who);
+		Settings    theirs = ForThem();
+		const auto& set = theirs;
 		auto*       player = Self();
 		auto*       race = player ? player->GetRace() : nullptr;
 		if (!race || a_s.cast.family < 0 || a_s.cast.family >= Magic::kFamilies)
@@ -2162,11 +2283,12 @@ namespace PCS::Scars
 		mine = now;
 		auto cast = a_s.cast;
 		cast.hurt = (std::max)(cast.hurt, gathered);
+		const auto limit = cast.limit = a_s.test ? Rules::kNoLimit : LimitBy(theirs, cast.left);  // 0.9.61
 		const auto w = Magic::Decide(cast, a_s.test || a_s.onto ? 0.0f : Roll(), a_s.test ? 1.0f : set.often, set.zones);
-		const auto blow = NewBlow(a_s.by, a_s.with, French() ? info.fr : info.en, cast.hurt, true);
+		const auto blow = NewBlow(a_s.by, a_s.with, Words::T(info.en, info.fr), cast.hurt, true);
 		const auto say = [&](const std::string& a_why) {
 			if (set.debugLog)
-				logger::info("spell: {}, {:.1f}% of the health, area {:.0f}{}{} (score {:.2f}): {}", info.en, cast.hurt * 100.0f, cast.area, cast.breath ? ", breath" : "", cast.dragon ? ", dragon" : "", w.score, a_why);
+				logger::info("spell{}{}: {}, {:.1f}% of the health, area {:.0f}{}{} (score {:.2f}{}): {}", a_s.who ? " on " : "", a_s.who && player->GetDisplayFullName() ? player->GetDisplayFullName() : "", info.en, cast.hurt * 100.0f, cast.area, cast.breath ? ", breath" : "", cast.dragon ? ", dragon" : "", w.score, Said(limit), a_why);
 			SayBlow(blow, a_why);
 		};
 		if (!a_s.who && !a_s.test && !a_s.onto && set.onlyStrong && !StrongEnough(a_s.by))
@@ -2180,9 +2302,9 @@ namespace PCS::Scars
 		for (auto& m : std::views::reverse(g_me->marks))
 			if (!a_s.test && same(m) && (goesOn || (!a_s.onto && m.half > 15.0f && w.radius > 15.0f))) {
 				const float was = m.wide;
-				m.wide = (std::min)(1.2f, (std::max)(m.wide, w.peak) + 0.03f);
+				m.wide = (std::max)(was, (std::min)(Magic::PeakUnder(limit), (std::max)(was, w.peak) + 0.03f));  // 0.9.61: no deeper than the health left allows
 				m.level = (std::max)(m.level, w.level);
-				m.half = (std::max)(m.half, (std::min)(w.radius, m.half * 1.5f));
+				m.half = (std::max)(m.half, (std::min)(w.radius * set.size, m.half * 1.5f));
 				// a stream that goes on spreads: another burn elsewhere, now and then
 				if (!a_s.onto && since < 2.5f && m.wide >= 0.95f && m.half < 15.0f && std::ranges::count_if(g_me->marks, same) < 7 && Roll() < 0.35f * set.spread) {
 					spreads = true;
@@ -2306,7 +2428,7 @@ namespace PCS::Scars
 			k.level = w.level;
 			k.family = a_s.cast.family;
 			k.born = today;
-			Story(k, a_s.by, a_s.with, a_s.cast.family >= 0 && a_s.cast.family < Magic::kFamilies ? (French() ? Magic::kInfo[a_s.cast.family].fr : Magic::kInfo[a_s.cast.family].en) : nullptr);
+			Story(k, a_s.by, a_s.with, a_s.cast.family >= 0 && a_s.cast.family < Magic::kFamilies ? Words::T(Magic::kInfo[a_s.cast.family].en, Magic::kInfo[a_s.cast.family].fr) : nullptr);
 			k.id = g_next;
 			k.seed = std::fmod(static_cast<float>(k.id) * 1.37f, 13.0f);
 			k.from = front;
@@ -2376,6 +2498,17 @@ namespace PCS::Scars
 					if (kind == Rules::kVeins)
 						way = { 0, 0, 1 };  // up the limb, the trunk
 				}
+			}
+			if (Magic::IsZone(k.chop)) {  // 0.9.55: the size in the settings; the one that follows a cut is as long as the cut
+				if (!cut)
+					k.half *= set.size;
+			} else {
+				Rules::Size z{ k.half, k.wide, k.deep, k.chop };
+				Rules::Shorten(z, limit);  // 0.9.61
+				Rules::Smaller(z, set.size);
+				k.half = z.half;
+				k.wide = z.wide;
+				k.deep = z.deep;
 			}
 			if (g_beast) {  // 0.9.12: as large as the beast
 				const float f = BeastScale();
@@ -2561,11 +2694,16 @@ namespace PCS::Scars
 		Rebuild();
 	}
 
+	namespace
+	{
+		float NeedsBandage(const Skin::Mark& m) { return 4.0f * static_cast<float>(m.level) + (m.age < 1.0f ? 2.0f : 0.0f) + 0.1f * (std::min)(m.half, 10.0f); }
+	}
+
 	std::uint32_t Worst(bool a_balm)
 	{
 		const Skin::Mark* best = nullptr;
 		const auto        need = [&](const Skin::Mark& m) {
-			return a_balm ? 3.0f * m.care + static_cast<float>(m.level) + m.strength * (std::min)(1.0f, m.half * 0.1f) + (m.age >= 2.0f ? 1.0f : 0.0f) : 4.0f * static_cast<float>(m.level) + (m.age < 1.0f ? 2.0f : 0.0f) + 0.1f * (std::min)(m.half, 10.0f);
+			return a_balm ? 3.0f * m.care + static_cast<float>(m.level) + m.strength * (std::min)(1.0f, m.half * 0.1f) + (m.age >= 2.0f ? 1.0f : 0.0f) : NeedsBandage(m);
 		};
 		for (auto& m : g_me->marks)
 			if ((a_balm ? Rules::MayBalm(m, Today()) : Rules::MayBandage(m)) == Rules::No::kFine && (!best || need(m) > need(*best)))
@@ -2573,7 +2711,27 @@ namespace PCS::Scars
 		return best ? best->id : 0;
 	}
 
-	int Treat(std::uint32_t a_id, bool a_balm, float a_power)
+	namespace
+	{
+		// 0.9.61 (a test in game, 28/12: a wide wound on each side of the chest, a bandage for each, one laid over the other): a bandage wound
+		// round a limb, the chest or the brow is the bandage of every wound it lies on (Rules::Covers). They get it too, with the same cloth and
+		// at no cost: how many. One with a clean bandage of its own keeps it
+		int AlsoUnder(const Skin::Mark& a_round, float a_power, bool a_brown)
+		{
+			const auto& set = Settings::Get();
+			int         n = 0;
+			for (auto& o : g_me->marks)
+				if (Rules::MayBandage(o) == Rules::No::kFine && Rules::Covers(a_round, o)) {
+					Rules::Bandage(o, a_power, Today(), SpeedOf(o), set.realTime, a_brown);
+					++n;
+					if (!IsOther() || set.debugLog)
+						logger::info("care: {}the bandage of scar {} lies on scar {} too: bandaged with it (level {}, x{:.1f})", IsOther() ? std::format("{:08X}: ", g_me->id) : "", a_round.id, o.id, o.level, o.rate);
+				}
+			return n;
+		}
+	}
+
+	int Treat(std::uint32_t a_id, bool a_balm, float a_power, bool a_brown)
 	{
 		const auto& set = Settings::Get();
 		const auto  it = std::ranges::find(g_me->marks, a_id, &Skin::Mark::id);
@@ -2586,11 +2744,12 @@ namespace PCS::Scars
 		}
 		else
 		{
-			Rules::Bandage(*it, a_power, Today(), SpeedOf(*it), set.realTime);
-			Oar::Treating(1, *it, g_me->id ? g_me->id : 0x14);
+			Rules::Bandage(*it, a_power, Today(), SpeedOf(*it), set.realTime, a_brown);
+			AlsoUnder(*it, a_power, a_brown);  // 0.9.61
+			Oar::Treating(1, *it, g_me->id ? g_me->id : 0x14, a_brown);
 		}
 		if (!IsOther() || set.debugLog)
-			logger::info("care: {}{} on scar {} (power {:.2f}): level {}, x{:.1f}, {:.0f}% taken away", IsOther() ? std::format("{:08X}: ", g_me->id) : "", a_balm ? "balm" : "bandage", a_id, a_power, it->level, it->rate, it->care * 100.0f);
+			logger::info("care: {}{} on scar {} (power {:.2f}): level {}, x{:.1f}, {:.0f}% taken away", IsOther() ? std::format("{:08X}: ", g_me->id) : "", a_balm ? "balm" : a_brown ? "brown bandage" : "bandage", a_id, a_power, it->level, it->rate, it->care * 100.0f);
 		if (gone) {
 			g_me->marks.erase(it);
 			if (g_me->marks.empty()) {
@@ -2600,6 +2759,39 @@ namespace PCS::Scars
 		}
 		Rebuild();
 		return gone ? 2 : 1;
+	}
+
+	std::vector<std::uint32_t> ToBandage()
+	{
+		std::vector<std::pair<float, std::uint32_t>> all;
+		for (auto& m : g_me->marks)
+			if (Rules::MayBandage(m) == Rules::No::kFine)
+				all.emplace_back(NeedsBandage(m), m.id);
+		std::ranges::stable_sort(all, [](const auto& a, const auto& b) { return a.first > b.first; });
+		std::vector<std::uint32_t> out;
+		for (auto& [need, id] : all)
+			out.push_back(id);
+		return out;
+	}
+
+	std::vector<std::uint32_t> Bandage(const std::vector<Cloth>& a_each)
+	{
+		const auto&                set = Settings::Get();
+		std::vector<std::uint32_t> done;
+		for (auto& [id, power, brown] : a_each) {
+			const auto it = std::ranges::find(g_me->marks, id, &Skin::Mark::id);
+			if (it == g_me->marks.end() || Rules::MayBandage(*it) != Rules::No::kFine)
+				continue;
+			Rules::Bandage(*it, power, Today(), SpeedOf(*it), set.realTime, brown);
+			AlsoUnder(*it, power, brown);  // 0.9.61: those need none of their own: the next ones of the list are passed over
+			if (done.empty())  // the gesture: on the worst one
+				Oar::Treating(1, *it, g_me->id ? g_me->id : 0x14, brown);
+			done.push_back(id);
+			logger::info("care: {}bandage on scar {} (power {:.2f}): level {}, x{:.1f}", brown ? "brown " : "", id, power, it->level, it->rate);
+		}
+		if (!done.empty())
+			Rebuild();
+		return done;
 	}
 
 	std::vector<RE::FormID> Wounded()
@@ -2627,25 +2819,35 @@ namespace PCS::Scars
 		return best ? best->id : 0;
 	}
 
-	int TreatOther(RE::FormID a_who, std::uint32_t a_id, bool a_balm, float a_power)
+	int TreatOther(RE::FormID a_who, std::uint32_t a_id, bool a_balm, float a_power, bool a_brown)
 	{
 		if (!a_id || !g_others.contains(a_who))
 			return 0;
 		const Scope scope(a_who);
-		return Treat(a_id, a_balm, a_power);
+		return Treat(a_id, a_balm, a_power, a_brown);
 	}
 
 	int Unbandage(std::uint32_t a_id)
 	{
 		const auto& set = Settings::Get();
 		int         done = 0;
+		// 0.9.61: one bandage on several wounds comes off them all: the one asked for, those under its cloth, those whose cloth it is under
+		std::vector<std::uint32_t> off;
+		if (a_id)
+			off.push_back(a_id);
+		for (std::size_t i = 0; i < off.size(); ++i)
+			if (const auto a = std::ranges::find(g_me->marks, off[i], &Skin::Mark::id); a != g_me->marks.end() && Rules::MayUnbandage(*a))
+				for (auto& o : g_me->marks)
+					if (Rules::MayUnbandage(o) && std::ranges::find(off, o.id) == off.end() && (Rules::Covers(*a, o) || Rules::Covers(o, *a)))
+						off.push_back(o.id);
 		for (auto& m : g_me->marks) {
-			if ((a_id && m.id != a_id) || !Rules::MayUnbandage(m))
+			if ((a_id && std::ranges::find(off, m.id) == off.end()) || !Rules::MayUnbandage(m))
 				continue;
 			const auto was = m.level;
+			const bool brown = (m.cause & Skin::Mark::kBrown) != 0;
 			Rules::Unbandage(m, Today(), SpeedOf(m), set.realTime);
 			done = (std::max)(done, m.age < 1.0f ? 2 : 1);
-			Oar::Treating(2, m);
+			Oar::Treating(2, m, 0x14, brown);
 			logger::info("care: bandage off scar {}: {}, level {} -> {}", m.id, m.age < 1.0f ? "still open" : "a scab", was, m.level);
 		}
 		if (done)
@@ -2653,19 +2855,36 @@ namespace PCS::Scars
 		return done;
 	}
 
-	void Close(float a_points)
+	bool Marked(RE::FormID a_who)
 	{
-		const auto& set = Settings::Get();
-		int         n = 0;
+		if (!a_who || a_who == 0x14)
+			return !g_player.marks.empty();
+		const auto it = g_others.find(a_who);
+		return it != g_others.end() && !it->second.marks.empty();
+	}
+
+	Mend::Done Mended(RE::FormID a_who, int a_rank, float a_points)
+	{
+		Mend::Done done;
+		if (!Marked(a_who))
+			return done;
+		const Scope                       scope(a_who);
+		const auto&                       set = Settings::Get();
+		std::unordered_set<std::uint32_t> gone;
 		for (auto& m : g_me->marks)
-			if (m.age < 1.0f) {
-				Rules::Close(m, a_points, Today(), SpeedOf(m), set.realTime);
-				++n;
-			}
-		if (n && set.debugLog)
-			logger::info("care: {:.0f} points of healing, {} open wound(s) closing", a_points, n);
-		if (n)
+			if (Mend::One(m, a_rank, a_points, Stays(m), Today(), SpeedOf(m), set.realTime, done))
+				gone.insert(m.id);
+		if (!done.Any())
+			return done;
+		std::erase_if(g_me->marks, [&](const Skin::Mark& m) { return gone.contains(m.id); });
+		if (set.debugLog)
+			logger::info("care: {}{:.0f} points of healing, rank {}: {} no longer bleed, {} nearer to a scab ({} scabs now), {} closed, {} healed, {} gone", IsOther() ? std::format("{:08X}: ", g_me->id) : "", a_points,
+				a_rank, done.stopped, done.nearer, done.shut, done.closed, done.mended, done.gone);
+		if (g_me->marks.empty())
+			Clear();
+		else
 			Rebuild();
+		return done;
 	}
 
 	// 0.9.26: a cure for poison (the game's potions, an antidote, a poultice: any effect that cures poison) on the poison in open wounds and
@@ -2740,6 +2959,7 @@ namespace PCS::Scars
 	void Clear()
 	{
 		g_me->marks.clear();
+		g_me->neck.clear();
 		g_me->kept.clear();
 		g_me->gone.clear();
 		g_me->drawn.reset();
@@ -2760,6 +2980,7 @@ namespace PCS::Scars
 		}
 		const auto start = std::chrono::steady_clock::now();
 		Heal();
+		std::erase_if(g_me->neck, [](const auto& a) { return std::ranges::none_of(g_me->marks, [&](const Skin::Mark& m) { return m.id == a.first; }); });
 		if (!g_beast)  // 0.9.39: a mark made by an older version on one of the game's own bodies, told from the neck, or on a head
 			for (auto& m : g_me->marks)
 				if (m.at.z < (m.head ? Skin::kHeadBelow : Skin::kBelow))
@@ -2774,6 +2995,8 @@ namespace PCS::Scars
 		const auto       enough = [&] { return worked && std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() > kMost; };
 		std::unordered_map<std::uint64_t, const RE::BSGeometry*> owner;   // a kind of skin -> the one its marks follow
 		std::unordered_map<std::uint64_t, std::shared_ptr<Bake::Target>> painted;  // a kind of skin -> its textures, for the tattoos over it
+		std::vector<std::pair<std::uint64_t, std::shared_ptr<Skin::Mesh>>>        bases;    // 0.9.55: and what they look like, for a tattoo of other counts
+		std::unordered_map<std::uint64_t, std::uint64_t>         laid;     // and that tattoo's kind -> the skin found for it: six layers of a kind, one look
 		int                                                      paintedNow = 0;
 		float                                                    share = 0;
 		std::unordered_map<std::uint64_t, const Kept*>           twins;   // the same vertices: worked out once
@@ -2782,7 +3005,7 @@ namespace PCS::Scars
 		for (auto& s : skins) {
 			auto& k = g_me->kept[s.geom.get()];
 			k.seen = true;
-			if (s.head && std::ranges::none_of(g_me->marks, [](const Skin::Mark& m) { return m.head != 0; })) {
+			if (s.head && std::ranges::none_of(g_me->marks, [](const Skin::Mark& m) { return m.head != 0 || Crosses(m, OwnSide(m)); })) {
 				k.placed.clear();
 				k.mesh.reset();
 				continue;
@@ -2844,12 +3067,17 @@ namespace PCS::Scars
 			k.moves = moves;
 			const bool  first = !k.mesh;
 			const auto  clock = std::chrono::steady_clock::now();
+			// 0.9.55: the same skin reshaped again and again (DCMF moves muscles, a belly, a breath): followed every five seconds, not each time: its
+			// paint lies on its texture, which does not move. The first change, after a rest, is followed at once
+			const bool  reshaped = !first && !moves && print && k.print != print && k.mesh->pos.size() == verts;
+			const bool  held = reshaped && clock - k.shaped < std::chrono::seconds(5);
 			const bool  reread = moves && (first || k.marks != MarksPrint(s.head) || clock - k.read > std::chrono::seconds(30));
-			const bool  fresh = first || k.parts != parts || k.print != print || reread;
+			const bool  fresh = !held && (first || k.parts != parts || k.print != print || reread);
 			if (fresh && enough()) {
 				left = true;
 				if (k.skin && k.mesh && !k.placed.empty()) {
 					painted.try_emplace(k.mesh->Kind() ^ (s.head ? 1ull << 63 : 0ull), k.skin);  // for the tattoos over it
+					bases.emplace_back(k.mesh->Kind() ^ (s.head ? 1ull << 63 : 0ull), k.mesh);
 					snap->map[s.geom.get()] = { k.skin, false };
 					snap->keep.push_back(s.geom);
 				}
@@ -2858,6 +3086,8 @@ namespace PCS::Scars
 			worked = worked || fresh;
 			if (fresh)
 				k.read = clock;
+			if (fresh && reshaped)
+				k.shaped = clock;
 			if (fresh && !moves && Settings::Get().debugLog)
 				slow += std::format(" '{}' {};", s.geom->name.c_str(), first ? "new" : k.print != print ? "changed shape" : "new parts");
 			const auto  twinKey = print ^ (s.head ? 0x9E3779B97F4A7C15ull : 0ull);
@@ -2887,13 +3117,38 @@ namespace PCS::Scars
 			}
 			const auto kind = k.mesh->Kind() ^ (s.head ? 1ull << 63 : 0ull);
 			if (s.part == Part::kOverlay || s.part == Part::kFur) {  // the same texture space as the skin under it: what that one has, nothing to work out
-				if (const auto it = painted.find(s.part == Part::kFur ? s.host : kind); it != painted.end() && (s.part == Part::kFur || Settings::Get().overlays)) {
+				auto of = s.part == Part::kFur ? s.host : kind;
+				const auto itsSkin = [&](const Shown& o) {  // there, but with no wound: nothing to show
+					const auto it = o.part == Part::kSkin && o.head == s.head ? g_me->kept.find(o.geom.get()) : g_me->kept.end();
+					return it != g_me->kept.end() && it->second.mesh && it->second.mesh->Kind() == k.mesh->Kind();
+				};
+				if (s.part == Part::kOverlay && Settings::Get().overlays && !painted.empty() && !painted.contains(kind) && std::ranges::none_of(skins, itsSkin)) {
+					// 0.9.55 (a player's tattoos hid the wounds): not the counts of any painted skin: the one on whose texture it lies
+					std::uint64_t among = 1;
+					for (auto& [key, mesh] : bases)
+						among = among * 1099511628211ull ^ key;
+					if (fresh || k.among != among) {
+						k.among = among;
+						const auto [of_, anew] = laid.try_emplace(kind ^ among, 0ull);
+						if (anew)
+							for (auto& [key, mesh] : bases)
+								if (!of_->second && (key >> 63 != 0) == s.head && mesh && SameTexture(*k.mesh, *mesh))
+									of_->second = key;
+						k.host = of_->second;
+						static std::set<std::string> told;
+						if (told.insert(std::format("{}{}", s.geom->name.c_str(), k.host != 0)).second)
+							logger::info("layer '{}' ({} vertices, {} triangles): {}", s.geom->name.c_str(), k.mesh->pos.size(), k.mesh->tris.size(),
+								k.host ? "not its skin's counts, but laid on its texture: the wounds cut through it" : "laid on none of the wounded skins: it stays whole, over the wounds if there are any there");
+					}
+					of = k.host;
+				}
+				if (const auto it = painted.find(of); it != painted.end() && (s.part == Part::kFur || Settings::Get().overlays)) {
 					if (s.part == Part::kOverlay && !it->second->ink)
 						Render::Ink(it->second);  // 0.9.25: the tattoo's copy of the first layer
 					snap->map[s.geom.get()] = { it->second, s.part == Part::kOverlay };
 					snap->keep.push_back(s.geom);
 				}
-				if (!moves && print)
+				if (!moves && print && !held)
 					twins.try_emplace(twinKey, &k);
 				continue;
 			}
@@ -2913,25 +3168,42 @@ namespace PCS::Scars
 				k.known.clear();
 				for (auto& m : g_me->marks) {
 					Skin::Placed to;
-					if (k.mesh->pos.empty() || s.head != (m.head != 0))
+					const bool   across = s.head != (m.head != 0);  // 0.9.55: the other side of the neck's seam
+					const auto   own = across && Neck::Near(m) ? OwnSide(m) : Skin::Placed{};
+					if (k.mesh->pos.empty() || (across && (s.first || !Crosses(m, own))))
 						continue;
-					if (const auto it = knew.find(m.id); it != knew.end() && it->second == PrintOf(m)) {  // it did not move
+					const auto print_ = across ? Neck::PrintOf(own, m.head != 0) ^ m.id : PrintOf(m);
+					if (const auto it = knew.find(m.id); it != knew.end() && it->second == print_) {  // it did not move
 						if (const auto p = std::ranges::find(was, m.id, &std::pair<std::uint32_t, Skin::Placed>::first); p != was.end())
 							k.placed.push_back(*p);
 						k.known.emplace(m.id, it->second);
 						continue;
 					}
-					if (Skin::Place(*k.mesh, m, to, follow))
+					if (across) {
+						if (Neck::Reaches(*k.mesh, m, own)) {
+							to = own;
+							// a face moves a little as it speaks: not painted again for that
+							if (const auto p = std::ranges::find(was, m.id, &std::pair<std::uint32_t, Skin::Placed>::first); p != was.end() && Neck::Same(p->second, own, m.head != 0))
+								to = p->second;
+							k.placed.emplace_back(m.id, to);
+						}
+					} else if (Skin::Place(*k.mesh, m, to, follow))
 						k.placed.emplace_back(m.id, to);
 					else if (Magic::IsZone(m.chop) && m.half > 5.0f)  // a large one is on every skin around
 						k.placed.emplace_back(m.id, Skin::Placed{ m.at, m.way, m.face, m.half, m.wide });
-					k.known.emplace(m.id, PrintOf(m));
+					k.known.emplace(m.id, across ? print_ : PrintOf(m));  // its own skin may just have moved it
 				}
 				k.marks = MarksPrint(s.head);  // after: a mark on its own skin may just have moved
 				if (!moves || first)
 					++placedAgain;
 			}
-			if (!moves && print)
+			// 0.9.57: what goes on across the neck's seam follows what is shown here. Each time: a skin that comes back is not placed again
+			if (s.part == Part::kSkin && !s.first && !g_beast)
+				for (auto& m : g_me->marks)
+					if ((m.head != 0) == s.head && Neck::Near(m))
+						if (const auto p = std::ranges::find(k.placed, m.id, &std::pair<std::uint32_t, Skin::Placed>::first); p != k.placed.end())
+							g_me->neck[m.id] = p->second;
+			if (!moves && print && !held)
 				twins.try_emplace(twinKey, &k);
 			if (k.placed.empty() || k.mesh->uv.empty()) {
 				k.skin.reset();
@@ -2968,9 +3240,12 @@ namespace PCS::Scars
 				// bandaged: told by the seed's sign, -(seed + 1 + 100 x its look). 0.9.40: the look is the dressing it gets (Field.hlsli PCS_Wrap):
 				// 1 + how bad it was before the bandage (0 light .. 2 lasting), + 3 a honey one (power 2 or more); 0: not told (seeds stay under 97)
 				// 0.9.41: + 7 x how dirty it is (0 to 3, a step a day: Rules::Soiled)
-				const float look = 1.0f + static_cast<float>((std::min)(it->level + it->eased, 2u)) + (it->rate > 2.9f ? 3.0f : 0.0f) + 7.0f * std::clamp(it->soiled, 0.0f, 3.0f);
+				// 0.9.59: + 28 x how far from white it is (0 to 15), 0.9.60: 16 to 19: a brown one (Rules::Cloth)
+				const float look = 1.0f + static_cast<float>((std::min)(it->level + it->eased, 2u)) + (it->rate > 2.9f ? 3.0f : 0.0f) + 7.0f * std::clamp(it->soiled, 0.0f, 3.0f) +
+				                   28.0f * static_cast<float>(Rules::Cloth(*it, Settings::Get().linen));
+				const float seed = std::fmod(it->seed, 97.0f);  // 0.9.59: a test scar of an older version may have more
 				const float v[16]{ to.at.x, to.at.y, to.at.z, static_cast<float>(it->chop), to.way.x, to.way.y, to.way.z, to.half, to.face.x, to.face.y, to.face.z,
-					to.wide, age, it->rate > 1.01f && it->age < 1.95f ? -(it->seed + 1.0f + 100.0f * look) : it->seed + ((it->cause & Skin::Mark::kWashed) && it->age < 1.0f ? 100.0f : 0.0f), strength, it->deep };  // 0.9.41: + 100, its blood washed off
+					to.wide, age, it->rate > 1.01f && it->age < 1.95f ? -(seed + 1.0f + 100.0f * look) : seed + ((it->cause & Skin::Mark::kWashed) && it->age < 1.0f ? 100.0f : 0.0f), strength, it->deep };  // 0.9.41: + 100, its blood washed off
 				std::memcpy(d.data() + o, v, sizeof(v));
 				const auto before = std::exchange(now, 1469598103934665603ull ^ id);
 				for (int q = moves ? 11 : 0; q < 16; ++q)  // a face moves all the time: its scars are not painted again for that
@@ -3036,6 +3311,7 @@ namespace PCS::Scars
 					continue;
 			}
 			painted.try_emplace(kind, k.skin);
+			bases.emplace_back(kind, k.mesh);
 			snap->map[s.geom.get()] = { k.skin, false };
 			snap->keep.push_back(s.geom);
 		}
@@ -3047,7 +3323,8 @@ namespace PCS::Scars
 			if (s.part == Part::kSkin && !s.first)
 				if (const auto it = g_me->kept.find(s.geom.get()); it != g_me->kept.end())
 					for (auto& pl : it->second.placed)
-						g_me->onShow.insert(pl.first);
+						if (const auto m = std::ranges::find(g_me->marks, pl.first, &Skin::Mark::id); m != g_me->marks.end() && (m->head != 0) == s.head)  // 0.9.55: not by its end across the neck's seam
+							g_me->onShow.insert(pl.first);
 		{
 			const auto t = std::chrono::steady_clock::now();
 			std::erase_if(g_me->gone, [&](const auto& p) { return t - p.second.second > std::chrono::seconds(120); });
@@ -3106,6 +3383,7 @@ namespace PCS::Scars
 		Remarks::Forget();
 		Oar::Forget();
 		Gear::DropAll();  // 0.9.41
+		Looks::All().Drop();  // 0.9.53
 		g_others.clear();
 		g_player.bare.reset();  // perhaps someone else
 		g_later.clear();
@@ -3140,6 +3418,7 @@ namespace PCS::Scars
 		Remarks::Tick(g_player.marks);
 		Remarks::Greet(g_player.marks);
 		Care::Others();
+		Care::Each();  // 0.9.58
 		Healer::Tick();  // 0.9.41
 		Veterans();      // 0.9.41
 		if (auto* me = RE::PlayerCharacter::GetSingleton())
@@ -3241,6 +3520,26 @@ namespace PCS::Scars
 
 	void Save(SKSE::SerializationInterface* a_intfc)
 	{
+		{  // 0.9.53: the other plugins' shapes the marks use: number, key. First: the marks after it are read with it
+			std::set<std::uint32_t> used;
+			const auto              see = [&](const Body& b) {
+				for (auto& m : b.marks)
+					if (Looks::Is(m.chop))
+						used.insert(m.chop);
+			};
+			see(g_player);
+			for (auto& [id, b] : g_others)
+				see(b);
+			std::vector<std::uint8_t> keys;
+			for (const auto n : used)
+				if (const auto key = Looks::All().Key(n); !key.empty()) {
+					keys.push_back(static_cast<std::uint8_t>(n - Looks::kFirst));
+					keys.push_back(static_cast<std::uint8_t>(key.size()));
+					keys.insert(keys.end(), key.begin(), key.end());
+				}
+			if (!keys.empty() && (!a_intfc->OpenRecord('PCSL', 1) || !a_intfc->WriteRecordData(keys.data(), static_cast<std::uint32_t>(keys.size()))))
+				logger::error("save: could not write the names of other plugins' shapes");
+		}
 		Malus::Save(a_intfc);
 		Foes::Save(a_intfc);
 		Dirt::Save(a_intfc);
@@ -3290,7 +3589,29 @@ namespace PCS::Scars
 		g_player.pace = Settings::Get().healing;  // a save of before 0.9.39 tells nothing: its marks healed as a human's
 		g_player.keeps = 1.0f;
 		std::uint32_t type = 0, version = 0, length = 0;
+		std::array<std::uint32_t, Looks::kSlots> shapes{};  // 0.9.53: the number each had -> the one it has now (0: not told)
+		const auto                               renumber = [&](std::vector<Skin::Mark>& io_marks) {
+			const auto lost = std::erase_if(io_marks, [&](Skin::Mark& m) { return Looks::Is(m.chop) && !(m.chop = shapes[m.chop - Looks::kFirst]); });
+			if (lost)
+				logger::warn("load: {} mark(s) of an unknown shape left out", lost);
+		};
 		while (a_intfc->GetNextRecordInfo(type, version, length)) {
+			if (type == 'PCSL' && version == 1 && length <= 64u * 1024u) {
+				std::vector<char> keys(length);
+				keys.resize(a_intfc->ReadRecordData(keys.data(), length));
+				for (std::size_t i = 0; i + 2 <= keys.size();) {
+					const auto        slot = static_cast<std::uint8_t>(keys[i]), size = static_cast<std::uint8_t>(keys[i + 1]);
+					i += 2;
+					if (slot >= Looks::kSlots || keys.size() - i < size)
+						break;
+					const std::string key(keys.data() + i, size);
+					i += size;
+					shapes[slot] = Looks::All().Keep(key);
+					if (!Looks::All().There(shapes[slot]))
+						logger::info("load: the plugin that gave '{}' is not there: its marks are kept, not shown", key);
+				}
+				continue;
+			}
 			if (type == 'PCSA') {
 				Malus::Load(a_intfc, version, length);
 				continue;
@@ -3323,6 +3644,7 @@ namespace PCS::Scars
 					RE::FormID now = 0;
 					int        bad = 0;
 					auto       marks = SaveFormat::Read(one, bad);
+					renumber(marks);
 					if (marks.empty() || !a_intfc->ResolveFormID(id, now) || now == 0x14)
 						continue;
 					for (auto& m : marks)
@@ -3364,6 +3686,7 @@ namespace PCS::Scars
 				data.resize(a_intfc->ReadRecordData(data.data(), length));
 			int bad = 0;
 			g_me->marks = SaveFormat::Read(data, bad);
+			renumber(g_me->marks);
 			if (g_me->marks.size() > MostPlayer())
 				g_me->marks.erase(g_me->marks.begin(), g_me->marks.end() - static_cast<std::ptrdiff_t>(MostPlayer()));
 			for (auto& m : g_me->marks)

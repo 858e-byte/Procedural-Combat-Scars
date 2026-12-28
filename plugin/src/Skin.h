@@ -103,7 +103,7 @@ namespace PCS::Skin
 		float                        wrapped = kNotTold;   // 0.9.41: the day its bandage was put on (Rules::Soiled)
 		// not saved: worked out as it heals
 		float                        soiled = 0;           // 0.9.41: how dirty its bandage is, 0 clean to 3 foul
-		enum Cause : std::uint32_t { kSilver = 1, kWashed = 2 };  // kWashed: the blood that ran from it washed off (water, rain, a bath)
+		enum Cause : std::uint32_t { kSilver = 1, kWashed = 2, kBrown = 4 };  // kWashed: the blood that ran from it washed off (water, rain, a bath). 0.9.60, kBrown: its bandage is a brown one
 	};
 	// a name into one of those, cut on a whole character
 	template <std::size_t N>

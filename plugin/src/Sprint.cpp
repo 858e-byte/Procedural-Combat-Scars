@@ -4,8 +4,10 @@
 #include "Sprint.h"
 
 #include "Malus.h"
+#include "Note.h"
 #include "Scars.h"
 #include "Settings.h"
+#include "Words.h"
 
 #include <atomic>
 #include <chrono>
@@ -44,9 +46,9 @@ namespace PCS::Sprint
 					if (const auto now = std::chrono::steady_clock::now(); now - told > 8s) {
 						told = now;
 						SKSE::GetTaskInterface()->AddTask([]() {
-							const bool bandaged = g_hurt.load() == 2, fr = Scars::French();
-							RE::SendHUDMessage::ShowHUDMessage(bandaged ? (fr ? "Ta jambe te fait encore trop mal pour sprinter : laisse la plaie se refermer" : "Your leg still hurts too much to sprint: let the wound close") :
-							                                              (fr ? "Ta jambe te fait trop mal pour sprinter : soigne la plaie" : "Your leg hurts too much to sprint: treat the wound"));
+							const bool bandaged = g_hurt.load() == 2;
+							Note(bandaged ? Words::T("Your leg still hurts too much to sprint: let the wound close", "Ta jambe te fait encore trop mal pour sprinter : laisse la plaie se refermer") :
+							                Words::T("Your leg hurts too much to sprint: treat the wound", "Ta jambe te fait trop mal pour sprinter : soigne la plaie"));
 						});
 					}
 				}

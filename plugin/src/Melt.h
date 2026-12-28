@@ -24,7 +24,7 @@ namespace PCS::Melt
 
 	inline bool May(const Skin::Mark& m)
 	{
-		if (m.head || m.fate != Rules::kByRule || m.age < kPale || m.rate > 1.01f || m.strength < 0.2f || Rules::IsBruise(m) || Magic::IsZone(m.chop))
+		if (m.head || m.fate != Rules::kByRule || m.age < kPale || m.rate > 1.01f || m.strength < 0.2f || Rules::IsBruise(m) || Magic::IsZone(m.chop) || Rules::IsGiven(m.chop))
 			return false;
 		if (m.chop == Rules::kOldScars)
 			return m.deep < kLines;

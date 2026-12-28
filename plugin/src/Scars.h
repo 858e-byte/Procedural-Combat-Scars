@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "Looks.h"
 #include "Magic.h"
+#include "Mend.h"
 #include "Rules.h"
 
 namespace PCS::Scars
@@ -31,6 +33,8 @@ namespace PCS::Scars
 		std::uint32_t hint = 0;              // 0.9.8: the kind of beast (Rules::HintOf)
 		std::uint32_t more = 0;              // 0.9.8, the menu's: that wound of the catalogue (Rules::kSerrated...)
 		RE::FormID   by = 0, with = 0;       // 0.9.41: who struck, the weapon (its story; silver)
+		bool         given = false;          // 0.9.53: another plugin's blow (Given.h): `look` is all it leaves, in the place of our own wound
+		Looks::Mark  look;
 	};
 	void Take(const Strike& a_s);
 	bool BeastWithSkin(RE::Actor* a_actor);  // 0.9.10: an animal or a monster with a hide to mark (bCreatures)
@@ -43,6 +47,9 @@ namespace PCS::Scars
 		std::uint32_t onto = 0;  // on that mark: the element of the beast that made it
 		RE::FormID   by = 0, with = 0;  // 0.9.41: who cast it, its effect (its story)
 	};
+	// 0.9.53: another plugin's mark without a blow (CombatScarsLooks.h). a_part: Rules::Part. False: nothing made
+	bool          AddGiven(RE::Actor* a_who, const Looks::Mark& a_look, int a_part, RE::Actor* a_from, float a_angle, float a_age, bool a_keep);
+	std::uint32_t CountOf(RE::FormID a_who, std::uint32_t a_shape, std::uint32_t* o_fresh);  // a_who 0: the player
 	std::uint32_t Newest();  // the id of the last mark made
 	bool          Reached(RE::FormID a_who, std::uint32_t a_id);  // that mark of that one opened the skin (not a bruise under an armour)
 	void Cast(const Spell& a_s);
@@ -76,12 +83,21 @@ namespace PCS::Scars
 
 	// care (Care.cpp)
 	std::uint32_t Worst(bool a_balm);                                   // the one that needs a bandage, or a balm, the most; 0: none
-	int           Treat(std::uint32_t a_id, bool a_balm, float a_power);  // 0 not possible, 1 done, 2 done and the mark is gone
+	int           Treat(std::uint32_t a_id, bool a_balm, float a_power, bool a_brown = false);  // 0 not possible, 1 done, 2 done and the mark is gone
+	std::vector<std::uint32_t> ToBandage();                              // 0.9.55: all that need a bandage, the worst first
+	struct Cloth  // 0.9.60: a bandage for that wound: how strong, and whether its cloth is brown
+	{
+		std::uint32_t id = 0;
+		float         power = 1;
+		bool          brown = false;
+	};
+	std::vector<std::uint32_t> Bandage(const std::vector<Cloth>& a_each);  // 0.9.55: several at once, each with its power: those done. One gesture, painted once
 	int           Unbandage(std::uint32_t a_id);                        // 0.9.34: 0 none there, 1 off a scab, 2 off an open wound. id 0: all of them
 	std::vector<RE::FormID> Wounded();                                  // 0.9.36: the others near with marks, people only
 	std::uint32_t WorstOf(RE::FormID a_who, bool a_balm);               // theirs that needs it: an open, serious wound for a bandage; a scab or a mark for a balm
-	int           TreatOther(RE::FormID a_who, std::uint32_t a_id, bool a_balm, float a_power);  // as Treat
-	void          Close(float a_points);                                // a potion, a healing spell
+	int           TreatOther(RE::FormID a_who, std::uint32_t a_id, bool a_balm, float a_power, bool a_brown = false);  // as Treat
+	bool          Marked(RE::FormID a_who);                             // 0.9.57: has marks now
+	Mend::Done    Mended(RE::FormID a_who, int a_rank, float a_points);  // 0.9.57: a potion, a healing spell, on someone: Mend::Rank, the points it gives
 	int           Antidote();                                           // 0.9.26: a cure for poison: its wounds' fever goes, their veins pale
 
 	struct View  // for the menu (any thread)

@@ -32,6 +32,7 @@
 #include "Roll.h"
 #include "Scars.h"
 #include "Settings.h"
+#include "Words.h"
 #include "ShaderHook.h"
 #include "Sprint.h"
 
@@ -103,6 +104,7 @@ namespace
 			PCS::Oar::Register();  // OAR reads its conditions right after this message
 			break;
 		case SKSE::MessagingInterface::kDataLoaded:
+			PCS::Words::Choose(PCS::Settings::Get().language.said);  // 0.9.54: before the menu's page names and the add-on's objects
 			PCS::Render::InstallHooks();
 			PCS::Render::SetRefreshTask([]() { PCS::Scars::Tick(); });
 			PCS::Render::SetStepTask([]() { PCS::Scars::Step(); });  // 0.9.45
@@ -113,21 +115,22 @@ namespace
 			PCS::Dirt::Connect();
 			PCS::Sprint::Install();
 			PCS::Menu::Register();
-			PCS::Roll::Preload();  // 0.9.49
+			PCS::Roll::Preload(PCS::Care::AnyBrown());  // 0.9.49
 			PCS::Gear::PoseThere();
 			PCS::ShaderHook::LogSummary();
 			break;
 		case SKSE::MessagingInterface::kNewGame:
 			PCS::Scars::Forget();
+			PCS::Render::Prepare();  // 0.9.61: the painter, behind the loading screen
 			break;
 		case SKSE::MessagingInterface::kPostLoadGame:
 			PCS::ShaderHook::LogSummary();
 			if (static bool told = false; !told && PCS::ShaderHook::CacheKept()) {
 				told = true;
-				RE::SendHUDMessage::ShowHUDMessage(PCS::Scars::French() ? "Combat Scars : vide le cache de shaders de Community Shaders, puis relance le jeu" :
-				                                                          "Combat Scars: clear Community Shaders' shader cache, then restart the game");
+				RE::SendHUDMessage::ShowHUDMessage(PCS::Words::T("Combat Scars: clear Community Shaders' shader cache, then restart the game", "Combat Scars : vide le cache de shaders de Community Shaders, puis relance le jeu"));
 			}
 			PCS::Render::LogStats();
+			PCS::Render::Prepare();  // 0.9.61: the painter, while the loading screen is still up, not at the first wound painted
 			break;
 		default:
 			break;

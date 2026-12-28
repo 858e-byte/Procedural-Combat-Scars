@@ -17,17 +17,31 @@ namespace PCS
 {
 	struct Settings
 	{
+		// 0.9.54: "" the game's, else ENGLISH, FRENCH or that of a file (Words.h). Not a std::string: the menu writes it while the game's thread copies it
+		struct Word
+		{
+			char said[24]{};
+			void Set(std::string_view a_text)
+			{
+				std::array<char, sizeof(said)> b{};
+				std::copy_n(a_text.begin(), (std::min)(a_text.size(), b.size() - 1), b.begin());
+				std::copy(b.begin(), b.end(), said);
+			}
+		} language;
 		bool  shaderInject = true;
 		float relief = 1.0f;       // x the depth of the marks
+		float size = 1.0f;         // 0.9.55: x the size of new marks, 0.3 to 1
 		int   detail = 2;          // how fine the scars are painted: 1 coarse (1024), 2 fine (2048), 3 finest (4096: much video memory)
 		bool  overlays = true;     // the scar cuts through RaceMenu's overlays (tattoos)
 		bool  firstPerson = true;  // and on the first person's arms
 		bool  debugLog = true;
+		bool  messages = true;     // 0.9.55: the mod's words in the corner of the screen (Note.h); what people say is apart
 		bool  hits = true;         // real blows leave scars
 		float often = 1.0f;        // x the chance that a blow does
 		float gap = 0.3f;          // seconds between two scars, at least
 		bool  onlyStrong = false;  // 0.9.47: the player is wounded only by a boss, a dragon, or someone of that many levels more
 		int   strongerBy = 10;
+		bool  byHealth = false;    // 0.9.61: the health left after a blow limits its wound (Rules::LimitAt), for everyone, spells too
 		int   others = 1;          // scars on people: 0 no, 1 those the player strikes and followers, 2 everyone near
 		bool  creatures = true;      // 0.9.10: on animals and monsters too (as people, by iOthers): not on spirits, atronachs, machines
 		float spread = 0.7f;       // how often a blow leaves a second wound elsewhere: arms, back, head, legs
@@ -50,8 +64,11 @@ namespace PCS
 		int   gore = 1;            // 0 none, 1 moderate, 2 strong (to the bone)
 		bool  goreFace = true;     // on the face too, split ears included
 		bool  potions = true;      // potions and healing spells close the wounds
+		bool  healRanks = true;    // 0.9.57: by their strength (Mend.h): no more blood, a scar, a faint one, nothing left. False: little by little, as before
+		float healCloses = 45.0f, healMends = 90.0f, healWhole = 200.0f;  // the points of health from which each begins
 		bool  fromBag = true;      // a bandage or a balm chosen in the inventory is put on
 		bool  othersTreat = true;  // 0.9.36: followers and people treat their own wounds, out of a fight, with what they carry
+		float linen = 0.0f;        // 0.9.59: the bandages on the skin, from white (0) to the game's own linen wraps (1)
 		bool  clothInHand = true;  // 0.9.34: a roll of cloth in the hand while a bandage is put on, taken off (with our poses)
 		bool  gear = true;         // 0.9.41: an arm sling, splints on deep wounds bandaged (Gear.cpp)
 		bool  waterWashes = true;  // 0.9.41: water, a minute of rain, a bath wash the blood that ran from fresh wounds
@@ -63,6 +80,7 @@ namespace PCS
 		float remarkGap = 45.0f;   // seconds between two remarks, at least
 		bool  mockery = true;      // 0.9.38: some mock, rivals are glad of it
 		bool  remarkText = false;  // 0.9.39: the words in the corner too, even when voiced
+		bool  remarkVoiceOnly = false;  // 0.9.55: never in the corner: only who has a voice speaks, and only what is voiced (comes before remarkText)
 		float remarkChance = 1.0f; // 0.9.39: when one could speak, the chance one does (0.9.42: 1, a chance only made the moment look random)
 		float remarkSame = 300.0f; // 0.9.42: seconds before the same person speaks of it again (was: once a day of the game)
 		bool  remarkFight = true;  // 0.9.42: in a fight, whoever wounds the player, or a follower, says a word
@@ -70,9 +88,10 @@ namespace PCS
 		bool  remarkHurt = true;  // 0.9.44: an enemy the player wounds cries out, swears, begs
 		float remarkHurtGap = 10.0f;
 		bool  remarkMate = true;  // 0.9.45: a follower wounded says so
-		float remarkMateGap = 12.0f;
+		bool  mates = true;       // 0.9.59: the followers speak of wounds at all: the player's, theirs, in a fight or not (Turns.h)
+		float matesGap = 60.0f;   // 0.9.59: seconds between two words of theirs, all of them together (was 12, and only for their own wounds)
 		float remarkGreet = 0.5f;  // 0.9.39: the chance one says a word as the player comes up to them; 0: never
-		float remarkAbout = 0.3f;  // 0.9.41: the chance a remark is about the one wound that catches the eye (words only, no voice)
+		float remarkAbout = 0.3f;  // 0.9.41: the chance a remark is about the one wound that catches the eye
 		// 0.9.28: with Dirt and Blood or Bathing in Skyrim only (Dirt.h)
 		bool  dirtSlows = true;     // a dirty, unbandaged wound heals half as fast
 		bool  dirtBlood = true;     // a serious wound bloodies the skin (Dirt and Blood)
@@ -124,18 +143,22 @@ namespace PCS
 		template <class F>
 		void Each(F&& f)  // section, key, value
 		{
+			f("General", "sLanguage", language);
 			f("General", "bShaderInject", shaderInject);
 			f("General", "fRelief", relief);
+			f("General", "fSize", size);
 			f("General", "iDetail", detail);
 			f("General", "bOverlays", overlays);
 			f("General", "bFirstPerson", firstPerson);
 			f("General", "bDebugLog", debugLog);
+			f("General", "bMessages", messages);
 			f("Blows", "bEnabled", hits);
 			f("Blows", "fChance", often);
 			f("Blows", "fSecondsBetween", gap);
 			f("Blows", "iOthers", others);
 			f("Blows", "bOnlyStrong", onlyStrong);
 			f("Blows", "iStrongerBy", strongerBy);
+			f("Blows", "bByHealth", byHealth);
 			f("Blows", "bCreatures", creatures);
 			f("Blows", "fElsewhere", spread);
 			f("Blows", "bArmourProtects", armour);
@@ -159,8 +182,13 @@ namespace PCS
 			f("Supernatural", "bBanes", banes);
 			f("Supernatural", "fVampireInSun", vampireSun);
 			f("Care", "bPotionsClose", potions);
+			f("Care", "bByStrength", healRanks);
+			f("Care", "fMediumFrom", healCloses);
+			f("Care", "fStrongFrom", healMends);
+			f("Care", "fBestFrom", healWhole);
 			f("Care", "bFromInventory", fromBag);
 			f("Care", "iCareKey", careKey);
+			f("Care", "fBandageTone", linen);
 			f("Care", "bClothInHand", clothInHand);
 			f("Care", "bSlingsAndSplints", gear);
 			f("Care", "bWaterWashesBlood", waterWashes);
@@ -173,6 +201,7 @@ namespace PCS
 			f("Remarks", "fSecondsBetween", remarkGap);
 			f("Remarks", "bMockery", mockery);
 			f("Remarks", "bTextToo", remarkText);
+			f("Remarks", "bVoiceOnly", remarkVoiceOnly);
 			f("Remarks", "fChance", remarkChance);
 			f("Remarks", "fSamePerson", remarkSame);
 			f("Remarks", "bCombat", remarkFight);
@@ -180,7 +209,8 @@ namespace PCS
 			f("Remarks", "bEnemyHurt", remarkHurt);
 			f("Remarks", "fEnemyHurtEvery", remarkHurtGap);
 			f("Remarks", "bFollowerHurt", remarkMate);
-			f("Remarks", "fFollowerHurtEvery", remarkMateGap);
+			f("Remarks", "bFollowers", mates);
+			f("Remarks", "fFollowersEvery", matesGap);
 			f("Remarks", "fWhenApproached", remarkGreet);
 			f("Remarks", "fAboutOneWound", remarkAbout);
 			f("Dirt", "bSlowHealing", dirtSlows);
@@ -227,8 +257,17 @@ namespace PCS
 			Mend();
 			OnDisk().shipped = Values();
 			Read(kMine);
+			Older();
 			Mend();
 			OnDisk().seen = OnDisk().written = Values();
+		}
+		// 0.9.59: one wait for all the followers say, where there was one for their own wounds: the one the player had chosen is taken over
+		void Older()
+		{
+			char       b[64]{};
+			const auto mine = [&b](const char* a_key) { return GetPrivateProfileStringA("Remarks", a_key, "", b, sizeof(b), kMine) != 0; };
+			if (!mine("fFollowersEvery") && mine("fFollowerHurtEvery"))
+				matesGap = std::strtof(b, nullptr);
 		}
 		void Read(const char* a_path)
 		{
@@ -240,6 +279,8 @@ namespace PCS
 				using T = std::remove_reference_t<decltype(io)>;
 				if constexpr (std::is_same_v<T, bool>)
 					io = std::strtol(b, nullptr, 0) != 0;
+				else if constexpr (std::is_same_v<T, Word>)
+					io.Set(b);
 				else if constexpr (std::is_same_v<T, int>)
 					io = static_cast<int>(std::strtol(b, nullptr, 0));
 				else
@@ -250,6 +291,7 @@ namespace PCS
 		{
 			auto keep = [](float& io, float a_lo, float a_hi, float a_else) { io = std::isfinite(io) ? std::clamp(io, a_lo, a_hi) : a_else; };
 			keep(relief, 0.0f, 3.0f, 1.0f);
+			keep(size, 0.3f, 1.0f, 1.0f);
 			keep(often, 0.0f, 3.0f, 1.0f);
 			keep(gap, 0.0f, 600.0f, 0.3f);
 			keep(spread, 0.0f, 1.0f, 0.7f);
@@ -258,12 +300,13 @@ namespace PCS
 			keep(remarkSame, 0.0f, 7200.0f, 300.0f);
 			keep(remarkFightGap, 3.0f, 600.0f, 15.0f);
 			keep(remarkHurtGap, 3.0f, 600.0f, 10.0f);
-			keep(remarkMateGap, 3.0f, 600.0f, 12.0f);
+			keep(matesGap, 0.0f, 7200.0f, 60.0f);
 			keep(foeStrength, 0.0f, 4.0f, 2.0f);
 			keep(foeYield, 0.0f, 1.0f, 0.35f);
 			keep(remarkGreet, 0.0f, 1.0f, 0.5f);
 			keep(remarkAbout, 0.0f, 1.0f, 0.3f);
 			keep(healerPrice, 0.0f, 20.0f, 1.0f);
+			keep(linen, 0.0f, 1.0f, 0.0f);
 			keep(veteranShare, 0.0f, 1.0f, 0.35f);
 			keep(vampire.speed, 0.1f, 50.0f, 4.0f);
 			keep(vampire.keeps, 0.0f, 1.0f, 0.25f);
@@ -303,6 +346,73 @@ namespace PCS
 				x.worst = std::clamp(x.worst, 0, 2);
 			}
 		}
+		// 0.9.55: a profile sets all of these, and nothing else
+		struct Profile
+		{
+			float size, often, gap, spread, healing;
+			bool  realTime, gaping, zones, malus, noSprint, infects;
+			int   permanent;
+			std::array<int, kGroups> gores, faces, worsts;
+			bool  operator==(const Profile&) const = default;
+		};
+		Profile Chosen() const
+		{
+			Profile p{ size, often, gap, spread, healing, realTime, gaping, zones, malus, noSprint, infects, permanent, {}, {}, {} };
+			for (int g = 0; g < kGroups; ++g) {
+				p.gores[g] = groups[g].gore;
+				p.faces[g] = groups[g].goreFace;
+				p.worsts[g] = groups[g].worst;
+			}
+			return p;
+		}
+		void Choose(const Profile& p)
+		{
+			size = p.size;
+			often = p.often;
+			gap = p.gap;
+			spread = p.spread;
+			healing = p.healing;
+			realTime = p.realTime;
+			gaping = p.gaping;
+			zones = p.zones;
+			malus = p.malus;
+			noSprint = p.noSprint;
+			infects = p.infects;
+			permanent = p.permanent;
+			for (int g = 0; g < kGroups; ++g) {
+				groups[g].gore = p.gores[g];
+				groups[g].goreFace = p.faces[g];
+				groups[g].worst = p.worsts[g];
+			}
+		}
+		static const Profile& Normal()  // the settings above, as they come
+		{
+			static const Profile p = [] {
+				Settings s;
+				s.Mend();
+				return s.Chosen();
+			}();
+			return p;
+		}
+		static const Profile& Casual()  // less than "light at most": small, few, gone in about two days of the game, none for life
+		{
+			static const Profile p = [] {
+				Profile c = Normal();
+				c.size = 0.55f;
+				c.often = 0.5f;
+				c.gap = 5.0f;
+				c.spread = 0.0f;
+				c.healing = 2.0f;
+				c.realTime = c.gaping = c.zones = c.malus = c.noSprint = c.infects = false;
+				c.permanent = 0;
+				c.gores.fill(0);
+				c.faces.fill(0);
+				c.worsts.fill(0);
+				return c;
+			}();
+			return p;
+		}
+
 		const Group& For(int a_group) const { return groups[std::clamp(a_group, 0, kGroups - 1)]; }
 
 		// 0.9.46: the menu's changes were lost unless "Save to the INI" was clicked, and nothing said so. What has changed since it was read or
@@ -362,6 +472,8 @@ namespace PCS
 			Each([&](const char*, const char*, auto& io) {
 				if constexpr (std::is_same_v<std::remove_reference_t<decltype(io)>, bool>)
 					v.emplace_back(io ? "1" : "0");
+				else if constexpr (std::is_same_v<std::remove_reference_t<decltype(io)>, Word>)
+					v.emplace_back(io.said);
 				else
 					v.push_back(std::format("{}", io));
 			});

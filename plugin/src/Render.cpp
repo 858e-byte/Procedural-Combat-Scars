@@ -250,29 +250,49 @@ namespace PCS::Render
 			return std::vector<char>(std::istreambuf_iterator<char>(in), {});
 		}
 
-		// main thread: all that painting needs. The noise is worked out aside, a second or two after the start
-		bool Ready()
+		// 0.9.61: one at a time: a game that loads makes the painter (Prepare), and a painting may ask for it then
+		std::mutex g_readyLock;
+
+		// main thread: all that painting needs. The noise is worked out aside, a second or two after the start. a_wait: that noise is waited
+		// for, four seconds at most (a save loaded as the game starts). The log tells when it was made and how long it took: the first time
+		// the card meets new painting shaders it held the game for two seconds (0.9.45: 2130 ms, 0.9.55: 2105 ms; 49 to 120 ms otherwise)
+		bool Ready(const char* a_when = "at the first painting", bool a_wait = false)
 		{
+			std::scoped_lock one(g_readyLock);
 			if (g_painter.Ok())
 				return true;
-			if (g_d3dFailed || !g_noise.valid() || g_noise.wait_for(0s) != std::future_status::ready || !g_fern.valid() || g_fern.wait_for(0s) != std::future_status::ready)
+			if (g_d3dFailed || !g_noise.valid() || !g_fern.valid())
+				return false;
+			if (a_wait) {
+				const auto until = std::chrono::steady_clock::now() + 4s;
+				static_cast<void>(g_noise.wait_until(until));
+				static_cast<void>(g_fern.wait_until(until));
+			}
+			if (g_noise.wait_for(0s) != std::future_status::ready || g_fern.wait_for(0s) != std::future_status::ready)
 				return false;
 			auto device = reinterpret_cast<ID3D11Device*>(RE::BSGraphics::Renderer::GetDevice());
 			if (!device)
 				return false;
+			const auto  start = std::chrono::steady_clock::now();
+			const auto  since = [](std::chrono::steady_clock::time_point a_from) { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a_from).count(); };
 			const auto  t = g_noise.get();
 			const auto  vs = File("Bake_vs.cso"), ps = File("Bake_ps.cso"), sl = File("Bake_slope.cso"), as = File("Bake_aside.cso");
 			const char* why = "ok";
+			double      shaders = 0.0;
 			if (vs.empty() || ps.empty() || sl.empty() || as.empty())
 				why = "FAILED: Data\\Shaders\\PCS\\Bake_*.cso not found";
 			else if (!MakeTexture(device, t.noise, 2, DXGI_FORMAT_R16G16_UNORM, &g_noiseViews[0]) || !MakeTexture(device, t.points, 4, DXGI_FORMAT_R16G16B16A16_UNORM, &g_noiseViews[1]) || !MakeFern(device, g_fern.get(), &g_noiseViews[2]))
 				why = "FAILED: no noise";
 			else if (FAILED(device->CreateDeferredContext(0, &g_aside)))
 				why = "FAILED: no deferred context";
-			else if (!g_painter.Start(device, vs.data(), vs.size(), ps.data(), ps.size(), sl.data(), sl.size(), as.data(), as.size(), { g_noiseViews[0], g_noiseViews[1], g_noiseViews[2] }))
-				why = "FAILED: the painting shader";
+			else {
+				const auto from = std::chrono::steady_clock::now();
+				if (!g_painter.Start(device, vs.data(), vs.size(), ps.data(), ps.size(), sl.data(), sl.size(), as.data(), as.size(), { g_noiseViews[0], g_noiseViews[1], g_noiseViews[2] }))
+					why = "FAILED: the painting shader";
+				shaders = since(from);
+			}
 			g_d3dFailed = !g_painter.Ok();
-			logger::info("render: painter {}", why);
+			logger::info("render: painter {}, made {} in {:.0f} ms (its shaders: {:.0f} ms)", why, a_when, since(start), shaders);
 			return !g_d3dFailed;
 		}
 
@@ -348,6 +368,8 @@ namespace PCS::Render
 	}
 
 	void Publish(std::shared_ptr<const Snapshot> a_snapshot) { g_snapshot.store(std::move(a_snapshot), std::memory_order_release); }
+
+	void Prepare() { Ready("as a game loads", true); }
 
 	bool Paint(const Skin::Mesh& a_mesh, std::shared_ptr<Bake::Geometry>& io_loaded, const Bake::Data& a_data, int a_most, float a_fine, std::shared_ptr<Bake::Target>& io_to, Bake::Area a_where, float* o_share)
 	{

@@ -7,9 +7,14 @@
 // four ages blended and every wound a little different (the noise of its place). Kinds 100 to 219 = his models 0 to 119.
 //   PCSForms (t126): [m] = first capsule, count, matter, threads (they follow the shape's); [120 + 2c], [121 + 2c] = x0 y0 r0, x1 y1 r1
 // A mark: [1].xyz the middle, [2].xyz the square's x and .w its half size, [3].xyz the skin's facing and .w the half size along y.
+// 0.9.53: kinds 220 to 283: the shapes other plugins gave (src\Looks.h), told after his: [PCS_GIVEN + 2s] = first capsule, count,
+// matter, splits (they follow the shape's). A matter more: 21, skin raised in a band, open only along its splits. And a mark may go
+// around the body: its depth is then above 1000 and tells the ellipse the body is taken for there (Looks::Told)
 
 #ifndef PCS_FORMS_HLSLI
 #define PCS_FORMS_HLSLI
+
+#define PCS_GIVEN 6092u
 
 Buffer<float4> PCSForms : register(t126);
 
@@ -82,21 +87,43 @@ float PCS_FormRuns(float3 mp, float3 d3, float3 a_n, float3 a_a, float3 a_b, flo
 // a colour of his, laid on the skin as a change of its own colour (healed stages, bruises): the skin's grain and race stay
 float3 PCS_AsTint(float3 a_c) { return clamp(a_c / float3(0.72, 0.50, 0.39), 0.0, 1.6); }
 
-float PCS_Forms(float3 mp, float a_px, float4 P, float4 A, float4 N, float4 S)
+// 0.9.53: how far around the body from the mark's middle (x, along its way) and across it (y); io_lay: only the skin that is around there
+float2 PCS_Around(float3 d3, float3 a_nrm, float4 A, float4 N, float4 S, float3 B, inout float io_lay)
+{
+	const uint   told = (uint)(S.w + 0.5);
+	const float  u = dot(d3, A.xyz), o = dot(d3, N.xyz);
+	const float  ea = max((float)((u > 0.0 ? told : told >> 7) & 127u) * 0.25, 0.5), eb = max((float)((told >> 14) & 127u) * 0.25, 0.5);
+	const float2 el = float2(u / ea, (o + eb) / eb);
+	const float  far_ = length(el), turn = atan2(el.x, el.y);
+	const float2 out_ = normalize(float2(el.x / ea, el.y / eb) + float2(0.0, 1e-5));
+	// the skin that looks outward there: never the other leg's, nor the arm's that hangs beside
+	io_lay = S.z * smoothstep(0.40, 0.55, far_) * (1.0 - smoothstep(1.55, 1.80, far_)) * smoothstep(-0.05, 0.25, dot(a_nrm, A.xyz) * out_.x + dot(a_nrm, N.xyz) * out_.y);
+	return float2(ea * (0.5 * turn + 0.25 * sin(2.0 * turn)) + eb * (0.5 * turn - 0.25 * sin(2.0 * turn)), dot(d3, B));
+}
+
+float PCS_Forms(float3 mp, float3 a_nrm, float a_px, float4 P, float4 A, float4 N, float4 S)
 {
 	const uint   model = (uint)(P.w + 0.5) - 100u;
 	const float3 d3 = mp - P.xyz;
 	const float  hx = max(A.w, 0.3), hy = max(N.w, 0.3);
-	const float  o = dot(d3, N.xyz), lay = smoothstep(-3.0, -2.0, o) * (1.0 - smoothstep(3.0, 5.0, o)) * S.z;
+	const float  o = dot(d3, N.xyz);
+	float        lay = smoothstep(-3.0, -2.0, o) * (1.0 - smoothstep(3.0, 5.0, o)) * S.z;
 	const float3 B = cross(N.xyz, A.xyz);
 	float2       g = 50.0 + 50.0 * float2(dot(d3, A.xyz) / hx, dot(d3, B) / hy);       // his square, 0..100
-	if (model >= 120u || lay < 0.003)
+	const bool   given = model >= 120u, bent = given && S.w > 1000.0;
+	[branch] if (bent)
+		g = 50.0 + 50.0 * PCS_Around(d3, a_nrm, A, N, S, B, lay) / float2(hx, hy);
+	if (model >= 184u || lay < 0.003)
 		return 0.0;
-	const float4 e = PCSForms[model];
+	const float4 e = PCSForms[given ? PCS_GIVEN + 2u * (model - 120u) : model];
+	if (e.y < 0.5)
+		return 0.0;  // its plugin is not there any more
 	const uint   first = (uint)e.x, count = (uint)e.y, matter = (uint)(e.z + 0.5), threads = (uint)e.w;
-	const bool   gore = model >= 60u;
+	const bool   gore = model >= 60u && !given;
+	if (matter >= 9u && matter <= 19u)
+		PCS_Dark = 1.0;  // 0.9.56: a burn, frost, rot: no blood to darken
 	// 0.9.19: the blood that ran from a fresh one, first: it goes below the shape and out of his square
-	const bool   bleeds = !(matter == 0 || matter == 18 || matter == 19 || matter == 2 || matter == 17 || matter == 9 || matter == 10 || matter == 11 || (matter >= 12 && matter <= 16));
+	const bool   bleeds = !(bent || matter == 21 || matter == 0 || matter == 18 || matter == 19 || matter == 2 || matter == 17 || matter == 9 || matter == 10 || matter == 11 || (matter >= 12 && matter <= 16));
 	float        runs = 0.0;
 	[branch] if (bleeds && S.x < 0.98 && all(g > -60.0) && all(g < 160.0))
 	{
@@ -110,7 +137,7 @@ float PCS_Forms(float3 mp, float a_px, float4 P, float4 A, float4 N, float4 S)
 		return 0.0;
 	// his noises: standard ones, about -1..1
 	const float cloud = 2.0 * PCS_Cloud(mp * 0.35 + S.y) - 1.0, mid = 2.0 * PCS_Cloud(mp * 1.3 + S.y + 9.0) - 1.0, fine = 2.0 * PCS_Noise(mp * 4.0 + S.y) - 1.0;
-	const bool  smooth = matter == 0 || matter == 10 || matter == 20;                     // bleu, or, fil
+	const bool  smooth = matter == 0 || matter == 10 || matter == 20 || matter == 21;     // bleu, or, fil, a raised band
 	const float rough = smooth ? 0.47 : (gore || matter == 2 || matter == 9) ? 1.1 : 0.65;
 	const float2 w = g + rough * float2(2.4 * (PCS_Cloud(mp * 0.5 + S.y + 3.0) - 0.5) + 1.3 * (PCS_Noise(mp * 2.2 + S.y) - 0.5), 2.4 * (PCS_Cloud(mp * 0.5 + S.y + 7.0) - 0.5) + 1.3 * (PCS_Noise(mp * 2.2 + S.y + 5.0) - 0.5)) * 2.0;
 	const float d = PCS_Capsules(w, first, count) * max(0.55, 1.0 + rough * (0.1 * mid + 0.06 * fine));
@@ -164,6 +191,47 @@ float PCS_Forms(float3 mp, float a_px, float4 P, float4 A, float4 N, float4 S)
 				PCS_Tint(PCS_AsTint(pal * (1.0 + grain * 0.65)), core * power * k);
 				hs = core * power * (0.19 + grain * 0.4) * (matter == 19 ? -1.0 : 1.0);
 			}
+		}
+		else [branch] if (matter == 21)                                                    // 0.9.53: a raised band, the skin whole but for its splits
+		{
+			// red and swollen within minutes, its crest paler, tight; then dark, bluish in blots; then brown and flat; then hardly there. Never
+			// even: it presses harder in places and hardly touches in others, and its edges melt into the skin
+			const float along = PCS_Cloud(mp * 0.24 + S.y + 2.0), spots = PCS_Cloud(mp * 1.0 + S.y + 6.0);
+			const float press = saturate(0.55 + 1.70 * (along - 0.5) + 0.90 * (spots - 0.5) + 0.12 * fine);
+			const float soft = smoothstep(1.30, 0.25, q) * fade, band_ = soft * (0.35 + 0.65 * press);
+			const float side_ = exp(-pow((q - 0.80) / 0.35, 2.0)) * fade, crest = exp(-pow(q / 0.50, 2.0)) * fade;
+			const float dots = smoothstep(2.2, 0.6, q) * fade * smoothstep(0.72, 0.86, PCS_Noise(mp * 6.0 + S.y + 5.0)) * press;
+			const float cut_ = threads ? f * max(0.6, 1.0 + 0.35 * mid + 0.25 * fine) : 99.0;
+			const float open_ = saturate((1.15 - cut_) * 1.8) * fade, lip = exp(-pow((cut_ - 1.6) / 0.6, 2.0)) * fade;
+			if (s == 0) {
+				PCS_Tint(PCS_AsTint(PCS_C(196, 96, 84)), smoothstep(3.6, 0.8, q) * fade * 0.38 * (0.4 + 0.6 * press) * k);
+				PCS_Tint(PCS_AsTint(PCS_C(172, 58, 54) * (1.0 + 0.5 * grain)), band_ * (0.72 + 0.28 * side_) * k);
+				PCS_Tint(PCS_AsTint(PCS_C(212, 126, 106)), crest * 0.30 * press * k);
+				PCS_Tint(PCS_AsTint(PCS_C(128, 30, 36)), dots * 0.65 * k);
+				PCS_Tint(PCS_AsTint(PCS_C(158, 44, 42)), lip * 0.70 * k);
+				PCS_Paint(lerp(PCS_C(122, 22, 20), PCS_C(66, 9, 10), saturate(0.55 + 0.8 * mid)) * (1.0 + grain), open_ * 0.95 * k);
+				PCS_Gloss += (0.04 * band_ + 0.10 * open_) * k;
+				hs = 0.50 * band_ + 0.10 * lip - 0.38 * open_;
+			} else if (s == 1) {
+				PCS_Tint(PCS_AsTint(PCS_C(176, 112, 92)), smoothstep(3.2, 0.8, q) * fade * 0.30 * press * k);
+				PCS_Blue *= lerp(1.0, PCS_AsTint(PCS_C(124, 54, 56) * (1.0 + 0.5 * grain)), saturate(band_ * 0.92 * k));
+				PCS_Blue *= lerp(1.0, PCS_AsTint(PCS_C(98, 62, 88)), saturate(smoothstep(1.7, 0.5, q) * fade * smoothstep(0.50, 0.68, spots) * 0.55 * press * k));
+				PCS_Tint(PCS_AsTint(PCS_C(168, 70, 62)), lip * 0.55 * k);
+				PCS_Paint(lerp(PCS_C(86, 36, 24), PCS_C(42, 16, 12), saturate(0.5 + 0.9 * fine)) * (1.0 + 1.2 * grain), open_ * 0.95 * k);
+				hs = 0.20 * band_ + open_ * (0.22 + 0.5 * grain);
+			} else if (s == 2) {
+				PCS_Tint(PCS_AsTint(PCS_C(182, 146, 84)), smoothstep(2.6, 0.6, q) * fade * 0.22 * press * k);
+				PCS_Tint(PCS_AsTint(PCS_C(158, 108, 82) * (1.0 + 0.4 * grain)), band_ * 0.42 * k);
+				PCS_Tint(PCS_AsTint(PCS_C(216, 118, 110) * (1.0 + 0.3 * grain)), saturate(open_ + 0.25 * lip) * 0.72 * k);
+				PCS_Gloss += 0.12 * open_ * k;
+				hs = 0.04 * band_ + 0.12 * open_;
+			} else {
+				PCS_Tint(PCS_AsTint(PCS_C(176, 122, 98)), band_ * 0.14 * k);
+				PCS_Tint(PCS_AsTint(PCS_C(236, 202, 182) * (1.0 + 0.25 * grain)), open_ * 0.58 * k);
+				PCS_Gloss += 0.07 * open_ * k;
+				hs = 0.08 * open_;
+			}
+			core_ = max(core_, open_ * k);
 		}
 		else [branch] if (s == 0)
 		{
@@ -273,7 +341,7 @@ float PCS_Forms(float3 mp, float a_px, float4 P, float4 A, float4 N, float4 S)
 				PCS_Paint(PCS_C(45, 39, 36), core * saturate((mid - 0.6) * 3.0) * 0.72 * k);
 			PCS_Gloss += (pink ? 0.14 : 0.08) * core * k;
 		}
-		if (threads) {                                                                        // the stitches' thread
+		if (threads && matter != 21) {                                                        // the stitches' thread
 			float strand = saturate((1.35 - f) * 2.0) * fade;
 			if (s >= 2)
 				strand *= saturate((abs(g.y - 50.0) - 6.0) / 2.0);

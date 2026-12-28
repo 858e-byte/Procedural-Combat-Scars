@@ -5,6 +5,7 @@
 #pragma once
 
 #include "FormsData.h"
+#include "Looks.h"
 #include "Skin.h"
 
 #include <d3d11.h>
@@ -13,6 +14,7 @@
 #include <atomic>
 #include <cstring>
 #include <map>
+#include <set>
 #include <vector>
 #include <memory>
 
@@ -42,12 +44,37 @@ namespace PCS::Bake
 		std::atomic<bool>                ready{ true };
 		std::shared_ptr<const Target>    before;
 	};
+	// 0.9.56: the copies of the texture a skin is laid on. The game repeats a texture past its edges, and a wolf's one flank stands on the
+	// second copy (u from 1 to 2): nothing was painted there. Each copy is painted onto the one texture; where two flanks share it, the one
+	// with more of a wound is kept, as ever
+	using Tiles = std::vector<std::array<int, 2>>;
+	inline Tiles TilesOf(const Skin::Mesh& m)
+	{
+		std::set<std::array<int, 2>> all;
+		for (auto& t : m.tris) {
+			int from[2], to[2];
+			for (int k = 0; k < 2; ++k) {
+				const float a = m.uv[2 * t[0] + k], b = m.uv[2 * t[1] + k], c = m.uv[2 * t[2] + k];
+				// a point on the very edge, or a hair past it, is not on the next copy
+				from[k] = static_cast<int>(std::floor(std::clamp((std::min)({ a, b, c }) + 0.002f, -8.0f, 8.0f)));
+				to[k] = (std::max)(from[k], static_cast<int>(std::floor(std::clamp((std::max)({ a, b, c }) - 0.002f, -8.0f, 8.0f))));
+			}
+			for (int x = from[0]; x <= to[0]; ++x)
+				for (int y = from[1]; y <= to[1]; ++y)
+					all.insert({ x, y });
+		}
+		if (all.empty() || all.size() > 6)  // laid out in no way we know: the first copy, as before
+			return { { 0, 0 } };
+		return { all.begin(), all.end() };
+	}
+
 	struct Geometry
 	{
 		ComPtr<ID3D11Buffer> vertices, indices;
 		UINT                 count = 0;
 		double               perUnit = 0;    // 0.9.45: texture space for a unit of skin, once: it was worked out at each painting
 		float                edge = 0;       // the longest side of a triangle
+		Tiles                tiles{ { 0, 0 } };
 	};
 
 	inline double PerUnit(const Skin::Mesh& m)
@@ -92,6 +119,10 @@ namespace PCS::Bake
 			return {};
 		if (kind > 28.5f && kind < 30.5f)  // 0.9.14: skin torn off wide, a face torn: its tags hang below it (Ripped.hlsli)
 			return { false, { { Skin::V3{ d[0], d[1], d[2] }, half * 1.7f + d[11] * 2.6f + 6.0f } } };
+		if (deep > Looks::kBentFrom && kind > 219.5f) {  // 0.9.53: around the body, never further than it is large
+			const auto g = Looks::GirthOf(deep);
+			return { false, { { Skin::V3{ d[0], d[1], d[2] }, (std::max)((std::min)(half, 2.0f * (std::max)({ g.along, g.back, g.in })) + d[11] + 5.0f, wrapped ? 18.0f : 0.0f) } } };
+		}
 		const float reach = zone ? half * 2.6f + 3.0f : (std::max)(half * 1.7f, kind > 3.5f && kind < 4.5f ? deep * 1.5f : 0.0f) + (std::min)(half, 5.0f) * 2.2f + 4.0f;  // the blood runs down
 		// a bandage goes around the limb
 		return { false, { { Skin::V3{ d[0], d[1], d[2] }, wrapped ? (std::max)(reach, 18.0f) : reach } } };
@@ -107,6 +138,7 @@ namespace PCS::Bake
 		int                              nMarks = 0;  // those that reach what is painted
 		bool                             all = true;
 		float                            share = 1.0f;
+		Tiles                            tiles{ { 0, 0 } };
 	};
 
 	class Painter
@@ -119,30 +151,8 @@ namespace PCS::Bake
 			_device = a_device;
 			for (int i = 0; i < 3; ++i)
 				_drawn[i] = a_drawn[i];
-			// 0.9.9: the 120 shapes of Plaies120 (FormsData.h, Forms.hlsli): one float4 a model (first capsule, count, matter, threads),
-			// then two a capsule (x0 y0 r0 -, x1 y1 r1 -)
-			{
-				std::vector<float> f(4 * (Forms::kModels + 2 * Forms::kCapsules), 0.0f);
-				for (std::uint32_t m = 0; m < Forms::kModels; ++m) {
-					const auto& o = Forms::kAll[m];
-					const float v[4]{ static_cast<float>(o.first), static_cast<float>(o.count), static_cast<float>(o.matter), static_cast<float>(o.threadCount) };
-					std::memcpy(&f[4 * m], v, sizeof(v));
-				}
-				for (std::uint32_t c = 0; c < Forms::kCapsules; ++c) {
-					const auto& k = Forms::kCapsule[c];
-					const float v[8]{ k[0], k[1], k[2], 0, k[3], k[4], k[5], 0 };
-					std::memcpy(&f[4 * (Forms::kModels + 2 * c)], v, sizeof(v));
-				}
-				const D3D11_BUFFER_DESC      bd{ static_cast<UINT>(f.size() * 4), D3D11_USAGE_IMMUTABLE, D3D11_BIND_SHADER_RESOURCE, 0, 0, 0 };
-				const D3D11_SUBRESOURCE_DATA sd{ f.data(), 0, 0 };
-				ComPtr<ID3D11Buffer>         b;
-				D3D11_SHADER_RESOURCE_VIEW_DESC vd{};
-				vd.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
-				vd.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
-				vd.Buffer.NumElements = static_cast<UINT>(f.size() / 4);
-				if (FAILED(a_device->CreateBuffer(&bd, &sd, &b)) || FAILED(a_device->CreateShaderResourceView(b.Get(), &vd, &_forms)))
-					return _ok = false;
-			}
+			if (!Shapes())
+				return _ok = false;
 			const D3D11_INPUT_ELEMENT_DESC e[]{ { "P", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 }, { "T", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
 				{ "N", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 20, D3D11_INPUT_PER_VERTEX_DATA, 0 } };
 			D3D11_SAMPLER_DESC s{};
@@ -270,6 +280,7 @@ namespace PCS::Bake
 			auto g = std::make_shared<Geometry>();
 			g->count = static_cast<UINT>(m.tris.size() * 3);
 			g->perUnit = PerUnit(m);
+			g->tiles = TilesOf(m);
 			for (auto& t : m.tris)
 				for (int i = 0; i < 3; ++i)
 					g->edge = (std::max)(g->edge, Skin::Len(m.pos[t[i]] - m.pos[t[(i + 1) % 3]]));
@@ -281,10 +292,11 @@ namespace PCS::Bake
 		// what is to be painted: which triangles, which marks. false: it cannot be. Nothing there: a job of no triangle
 		bool Begin(const Geometry& a_g, const Data& a_data, const Area& a_where, const Skin::Mesh* a_mesh, Job& o) const
 		{
-			if (!_ok)
+			if (!_ok || !Shapes())
 				return false;
 			o = {};
 			o.vertices = a_g.vertices;
+			o.tiles = a_g.tiles;
 			o.indices = o.slopeIndices = a_g.indices;
 			o.count = o.countSlope = a_g.count;
 			o.nMarks = static_cast<int>(a_data[2]);
@@ -376,9 +388,10 @@ namespace PCS::Bake
 			Set(a_ctx, a_job, a_to);
 			a_ctx->PSSetShader(_ps.Get(), nullptr, 0);
 			a_ctx->OMSetDepthStencilState(_depthMain.Get(), 0);
-			const bool ok = Move(a_ctx, a_to, 0);
-			if (ok)
-				a_ctx->DrawIndexed(a_n, a_from, 0);
+			bool ok = true;
+			for (auto& tile : a_job.tiles)
+				if (ok = ok && Move(a_ctx, a_to, 0, tile); ok)
+					a_ctx->DrawIndexed(a_n, a_from, 0);
 			Unset(a_ctx);
 			return ok;
 		}
@@ -388,11 +401,12 @@ namespace PCS::Bake
 			Set(a_ctx, a_job, a_to);
 			a_ctx->PSSetShader(plain ? _ps.Get() : _side.Get(), nullptr, 0);
 			a_ctx->OMSetDepthStencilState(_depth.Get(), 0);
-			for (int i = 1; i < 5; ++i) {
-				if (!Move(a_ctx, a_to, i))
-					return false;
-				a_ctx->DrawIndexed(a_job.count, 0, 0);
-			}
+			for (int i = 1; i < 5; ++i)
+				for (auto& tile : a_job.tiles) {
+					if (!Move(a_ctx, a_to, i, tile))
+						return false;
+					a_ctx->DrawIndexed(a_job.count, 0, 0);
+				}
 			Unset(a_ctx);
 			return true;
 		}
@@ -411,11 +425,12 @@ namespace PCS::Bake
 				a_ctx->IASetIndexBuffer(a_job.slopeIndices.Get(), DXGI_FORMAT_R16_UINT, 0);
 				a_ctx->PSSetShader(_slope.Get(), nullptr, 0);
 				a_ctx->PSSetShaderResources(0, 1, _height.at(a_to.side).second.GetAddressOf());
-				for (int i = 0; i < 5; ++i) {
-					if (!Move(a_ctx, a_to, i))
-						return false;
-					a_ctx->DrawIndexed(a_job.countSlope, 0, 0);
-				}
+				for (int i = 0; i < 5; ++i)
+					for (auto& tile : a_job.tiles) {
+						if (!Move(a_ctx, a_to, i, tile))
+							return false;
+						a_ctx->DrawIndexed(a_job.countSlope, 0, 0);
+					}
 				Unset(a_ctx);
 				a_ctx->PSSetShaderResources(0, 1, off);
 			}
@@ -435,6 +450,38 @@ namespace PCS::Bake
 		}
 
 	private:
+		// 0.9.9: the 120 shapes of Plaies120 (FormsData.h, Forms.hlsli): one float4 a model (first capsule, count, matter, threads), then two a
+		// capsule (x0 y0 r0 -, x1 y1 r1 -). 0.9.53: then those other plugins gave (Looks.h), told again when their list changes
+		bool Shapes() const
+		{
+			const auto version = Looks::All().Version();
+			if (_forms && version == _formsOf)
+				return true;
+			std::vector<float> f(4 * (Forms::kModels + 2 * Forms::kCapsules), 0.0f);
+			for (std::uint32_t m = 0; m < Forms::kModels; ++m) {
+				const auto& o = Forms::kAll[m];
+				const float v[4]{ static_cast<float>(o.first), static_cast<float>(o.count), static_cast<float>(o.matter), static_cast<float>(o.threadCount) };
+				std::memcpy(&f[4 * m], v, sizeof(v));
+			}
+			for (std::uint32_t c = 0; c < Forms::kCapsules; ++c) {
+				const auto& k = Forms::kCapsule[c];
+				const float v[8]{ k[0], k[1], k[2], 0, k[3], k[4], k[5], 0 };
+				std::memcpy(&f[4 * (Forms::kModels + 2 * c)], v, sizeof(v));
+			}
+			const auto given = Looks::All().Packed();
+			f.insert(f.end(), given.begin(), given.end());
+			const auto                       b = Fixed(f.data(), f.size() * 4, D3D11_BIND_SHADER_RESOURCE);
+			ComPtr<ID3D11ShaderResourceView> v;
+			D3D11_SHADER_RESOURCE_VIEW_DESC  d{};
+			d.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
+			d.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
+			d.Buffer.NumElements = static_cast<UINT>(f.size() / 4);
+			if (!b || FAILED(_device->CreateShaderResourceView(b.Get(), &d, &v)))
+				return _forms != nullptr;  // as before
+			_forms = v;
+			_formsOf = version;
+			return true;
+		}
 		void Set(ID3D11DeviceContext* a_ctx, const Job& a_job, const Target& a_to) const
 		{
 			ID3D11RenderTargetView* to[kTextures + 1]{ a_to.to[0].Get(), a_to.to[1].Get(), a_to.to[2].Get(), _height.at(a_to.side).first.Get() };
@@ -465,14 +512,14 @@ namespace PCS::Bake
 			a_ctx->OMSetRenderTargets(kTextures + 1, no, nullptr);
 			a_ctx->PSSetShaderResources(122, 5, off);
 		}
-		// in place (0), or a little aside
-		bool Move(ID3D11DeviceContext* a_ctx, const Target& a_to, int a_which) const
+		// in place (0), or a little aside; from which copy of the texture
+		bool Move(ID3D11DeviceContext* a_ctx, const Target& a_to, int a_which, const std::array<int, 2>& a_tile) const
 		{
 			constexpr float          aside[5][2]{ { 0, 0 }, { -1.5f, -1.5f }, { 1.5f, -1.5f }, { -1.5f, 1.5f }, { 1.5f, 1.5f } };
 			D3D11_MAPPED_SUBRESOURCE ms{};
 			if (FAILED(a_ctx->Map(_moved.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &ms)))
 				return false;
-			const float c[4]{ aside[a_which][0] * 2 / a_to.side, aside[a_which][1] * 2 / a_to.side, static_cast<float>(a_to.side), 0 };
+			const float c[4]{ aside[a_which][0] * 2 / a_to.side - 2.0f * a_tile[0], aside[a_which][1] * 2 / a_to.side + 2.0f * a_tile[1], static_cast<float>(a_to.side), 0 };
 			std::memcpy(ms.pData, c, sizeof(c));
 			a_ctx->Unmap(_moved.Get(), 0);
 			return true;
@@ -487,7 +534,9 @@ namespace PCS::Bake
 		}
 
 		ComPtr<ID3D11Device>             _device;
-		ComPtr<ID3D11ShaderResourceView> _drawn[3], _forms;
+		ComPtr<ID3D11ShaderResourceView> _drawn[3];
+		mutable ComPtr<ID3D11ShaderResourceView> _forms;  // Shapes()
+		mutable std::uint32_t                    _formsOf = 0;
 		ComPtr<ID3D11VertexShader>       _vs;
 		ComPtr<ID3D11PixelShader>        _ps, _slope, _side;
 		ComPtr<ID3D11InputLayout>        _layout;

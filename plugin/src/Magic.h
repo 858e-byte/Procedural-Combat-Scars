@@ -202,6 +202,7 @@ namespace PCS::Magic
 		float area = 0.0f;    // its radius in the game's units (an effect's area, an explosion's radius)
 		bool  breath = false; // a cone, a stream of flames, a dragon's
 		bool  dragon = false;
+		Rules::Limit limit = Rules::kNoLimit;  // 0.9.61: as a blow's (Rules.h)
 	};
 	struct Mark
 	{
@@ -211,6 +212,9 @@ namespace PCS::Magic
 		Rules::Size   size{};  // for the shapes that are not zones (wind, stone, water, gravity)
 	};
 
+	// 0.9.61: how deep a burn may get as its stream goes on (Mark::peak, 1.2 at most)
+	inline float PeakUnder(Rules::Limit a_limit) { return a_limit == Rules::kSmallOnly ? 0.90f : a_limit == Rules::kNoGore ? 1.10f : 1.2f; }
+
 	inline Mark Decide(const Cast& c, float a_roll, float a_often, bool a_large)
 	{
 		Mark m;
@@ -218,15 +222,15 @@ namespace PCS::Magic
 			return m;
 		const float low = c.left < 0.35f ? (0.35f - (std::max)(c.left, 0.0f)) * 1.2f : 0.0f;
 		const float hurt = std::clamp(c.hurt, 0.0f, 1.0f);
-		m.score = 2.2f * hurt + low + (c.dragon ? 0.15f : 0.0f);
+		m.score = Rules::Under(c.limit, 2.2f * hurt + low + (c.dragon ? 0.15f : 0.0f));
 		const float chance = m.score < 0.10f ? 0.70f : m.score < 0.28f ? 0.95f : 1.0f;
 		m.make = a_roll < chance * a_often;
 		m.level = m.score < 0.28f ? Rules::kLight : m.score < 0.80f ? Rules::kSerious : Rules::kLasting;
 		if (!kInfo[c.family].worldly || c.family == kWater)
 			m.level = (std::min)(m.level, static_cast<std::uint32_t>(c.family == kWater ? Rules::kLight : Rules::kSerious));
 		m.shape = kInfo[c.family].shape;
-		const bool large = a_large && (c.area >= 150.0f || c.breath);
-		const bool huge = large && (c.area >= 600.0f || c.dragon);
+		const bool large = a_large && c.limit != Rules::kSmallOnly && (c.area >= 150.0f || c.breath);
+		const bool huge = large && c.limit == Rules::kNoLimit && (c.area >= 600.0f || c.dragon);
 		if (!IsZone(m.shape)) {
 			const float s = 0.7f + 0.6f * std::clamp(m.score / 0.8f, 0.0f, 1.0f);
 			m.size = c.family == kWind ? Rules::Size{ (large ? 7.5f : 5.0f) * s, 0.075f, 5.0f, Rules::kRakes } :
@@ -234,7 +238,7 @@ namespace PCS::Magic
 			                              Rules::Size{ 2.2f * s, 0.24f, (large ? 9.5f : 5.5f) * s, Rules::kCrush };
 			return m;
 		}
-		m.radius = huge ? 46.0f : large ? 23.0f : c.area >= 50.0f ? 9.0f : 4.2f + 4.0f * std::clamp(m.score, 0.0f, 1.0f);
+		m.radius = huge ? 46.0f : large ? 23.0f : c.area >= 50.0f && c.limit != Rules::kSmallOnly ? 9.0f : 4.2f + 4.0f * std::clamp(m.score, 0.0f, 1.0f);
 		if (large)
 			m.reach = c.family == kFrost ? kEnds : c.family == kVenom || c.family == kBlood ? kAll : kSide;
 		// what is drawn from its own centre does not cover a whole side

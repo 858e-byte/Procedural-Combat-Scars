@@ -15,6 +15,8 @@ namespace PCS::Roll
 		// 26 ms at each bandage). Never freed, not even as the game closes: its memory is gone before our statics are
 		auto& g_models = *new std::unordered_map<std::string, RE::NiPointer<RE::NiNode>>();
 
+		constexpr char kBrownRoll[] = "PCS\\BandageRollBrown.nif";  // 0.9.60: in the Care add-on's files
+
 		void NoCollision(RE::NiAVObject* a_object)  // held, it must push nothing
 		{
 			if (!a_object)
@@ -40,11 +42,14 @@ namespace PCS::Roll
 		return nullptr;
 	}
 
-	void Preload()
+	void Preload(bool a_brown)
 	{
 		const auto start = std::chrono::steady_clock::now();
 		int        there = 0, all = 0;
-		for (const char* m : { "PCS\\BandageRoll.nif", "PCS\\BalmPot.nif", "PCS\\SlingL.nif", "PCS\\SlingR.nif", "PCS\\SplintArmL.nif", "PCS\\SplintArmR.nif", "PCS\\SplintLegL.nif", "PCS\\SplintLegR.nif" }) {
+		std::vector<const char*> ours{ "PCS\\BandageRoll.nif", "PCS\\BalmPot.nif", "PCS\\SlingL.nif", "PCS\\SlingR.nif", "PCS\\SplintArmL.nif", "PCS\\SplintArmR.nif", "PCS\\SplintLegL.nif", "PCS\\SplintLegR.nif" };
+		if (a_brown)  // 0.9.60: with the Care add-on
+			ours.push_back(kBrownRoll);
+		for (const char* m : ours) {
 			++all;
 			there += Model(m) != nullptr;
 		}
@@ -83,7 +88,10 @@ namespace PCS::Roll
 			return;
 		}
 		// 0.9.39: our own pot too (tried in game: the game's honey pot, put in the hand, was never seen)
-		auto       model = Model(pot ? "PCS\\BalmPot.nif" : "PCS\\BandageRoll.nif");
+		const bool brown = a_what == What::kBrown;
+		auto       model = Model(pot ? "PCS\\BalmPot.nif" : brown ? kBrownRoll : "PCS\\BandageRoll.nif");
+		if (!model && brown)
+			model = Model("PCS\\BandageRoll.nif");  // another mod's brown cloth, without the add-on
 		const bool own = model != nullptr;
 		if (!model)
 			model = Model(pot ? "Clutter\\HoneyPot01.nif" : "Clutter\\Ruins\\RuinsLinenWrap01.nif");  // ours missing: the game's
@@ -150,7 +158,7 @@ namespace PCS::Roll
 		RE::NiUpdateData update{};
 		held->Update(update);
 		g_held[a_who->GetFormID()] = held;
-		logger::info("care: {:08X}: {} in the {} hand, {} shape(s) shown ({} shared a shader), in {:.1f} ms", a_who->GetFormID(), pot ? (own ? "our pot of balm" : "the game's honey pot") : own ? "the roll of bandage" : "a linen wrap", a_right ? "right" : "left", shown, alone,
+		logger::info("care: {:08X}: {} in the {} hand, {} shape(s) shown ({} shared a shader), in {:.1f} ms", a_who->GetFormID(), pot ? (own ? "our pot of balm" : "the game's honey pot") : own ? (brown ? "the roll of brown bandage" : "the roll of bandage") : "a linen wrap", a_right ? "right" : "left", shown, alone,
 			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
 	}
 }

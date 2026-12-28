@@ -6,6 +6,7 @@
 
 #include "Skin.h"
 
+#include <atomic>
 #include <string_view>
 
 namespace PCS::Rules
@@ -116,6 +117,19 @@ namespace PCS::Rules
 		return std::isfinite(a_points) && a_points > 0.0f ? std::clamp(a_points / std::clamp(a_full, 1.0f, kFlesh), 0.0f, 1.0f) : 0.0f;
 	}
 
+	// 0.9.61: the health left once the blow has landed sets how bad its wound may be at most ([Blows] bByHealth, off unless chosen; a player's
+	// idea). A limit only: the blow still decides under it, a rat's bite stays a rat's bite near death
+	enum Limit : int
+	{
+		kNoLimit,   // under 40% of the health: as without the setting
+		kNoGore,    // 40 to 80%: serious at most, no gore, never one across the whole body
+		kSmallOnly  // more than 80%: a small light one, alone
+	};
+	inline Limit LimitAt(float a_left) { return a_left > 0.80f ? kSmallOnly : a_left >= 0.40f ? kNoGore : kNoLimit; }
+	// the score decides the level, the size, whether it gapes: under 0.20 a graze or a small cut, under 0.80 serious
+	inline float         Under(Limit a_limit, float a_score) { return a_limit == kNoLimit ? a_score : (std::min)(a_score, a_limit == kSmallOnly ? 0.19f : 0.65f); }
+	inline std::uint32_t WorstUnder(Limit a_limit) { return a_limit == kSmallOnly ? kLight : a_limit == kNoGore ? kSerious : kLasting; }
+
 	struct Blow
 	{
 		int   weapon = kSword;
@@ -123,6 +137,7 @@ namespace PCS::Rules
 		float left = 1.0f;         // the share of health left after it
 		bool  power = false, crit = false;
 		float grow = 1.0f;         // a beast's: how large its claws or its jaws are
+		Limit limit = kNoLimit;    // 0.9.61: LimitAt(left), when the setting is on
 	};
 	struct Wound
 	{
@@ -135,7 +150,7 @@ namespace PCS::Rules
 	inline float Score(const Blow& b)
 	{
 		const float low = b.left < 0.35f ? (0.35f - (std::max)(b.left, 0.0f)) * 1.2f : 0.0f;  // near death
-		return 2.5f * std::clamp(b.hurt, 0.0f, 1.0f) + (b.power ? 0.15f : 0.0f) + (b.crit ? 0.10f : 0.0f) + low + (b.weapon >= 0 && b.weapon < kWeapons ? kHarsh[b.weapon] : 0.0f);
+		return Under(b.limit, 2.5f * std::clamp(b.hurt, 0.0f, 1.0f) + (b.power ? 0.15f : 0.0f) + (b.crit ? 0.10f : 0.0f) + low + (b.weapon >= 0 && b.weapon < kWeapons ? kHarsh[b.weapon] : 0.0f));
 	}
 
 	// a_roll: 0..1 at random; a_often: the setting (1: as it is, 0: never)
@@ -556,6 +571,28 @@ namespace PCS::Rules
 		io.deep = io.shape == kCrush ? std::clamp(io.deep * 0.7f, 1.5f, 3.4f) : (std::min)(io.deep, 2.2f);
 	}
 
+	// 0.9.55: the size of the marks in the settings ([General] fSize, 1: as made). A line keeps more of its width than of its length, or it
+	// would be too thin to be painted; the drawn forms are squares (Forms: 100 to 219). Never a spell's zone: there `wide` and `deep` say something else
+	inline void Smaller(Size& io, float a_by)
+	{
+		if (!(a_by < 0.999f))
+			return;
+		const float by = (std::max)(a_by, 0.2f);
+		io.half *= by;
+		io.wide *= io.shape >= 100 && io.shape < 220 ? by : std::sqrt(by);
+		if (io.shape == kCrush)
+			io.deep *= by;  // the bruise
+	}
+	// 0.9.61: the length under a limit: a greatsword's lightest cut is still 27 units long (39 cm). Half lengths, in units; a bruise by its radius
+	inline void Shorten(Size& io, Limit a_limit)
+	{
+		if (a_limit == kNoLimit)
+			return;
+		const float is = io.shape == kCrush ? (std::max)(io.half, io.deep) : io.half, most = a_limit == kSmallOnly ? 4.5f : 10.0f;
+		if (is > most)
+			Smaller(io, most / is);
+	}
+
 	// ---- time
 	struct State
 	{
@@ -609,7 +646,11 @@ namespace PCS::Rules
 		kKept,     // the player keeps it for life
 		kToday     // one balm every half day
 	};
-	inline bool IsBruise(const Skin::Mark& m) { return (m.chop == kCrush && m.wide < 0.01f) || (m.chop >= 100 && m.chop < 110); }  // 100 to 109: Plaies120's bruises
+	// 0.9.53: the shapes other plugins give (Looks.h), 220 to 283; a bit for each whose skin is not broken
+	inline constexpr std::uint32_t   kGiven = 220, kGivenMost = 64;
+	inline std::atomic<std::uint64_t> g_whole{ ~0ull };
+	inline bool IsGiven(std::uint32_t a_shape) { return a_shape >= kGiven && a_shape < kGiven + kGivenMost; }
+	inline bool IsBruise(const Skin::Mark& m) { return (m.chop == kCrush && m.wide < 0.01f) || (m.chop >= 100 && m.chop < 110) || (IsGiven(m.chop) && (g_whole.load() >> (m.chop - kGiven) & 1u)); }  // 100 to 109: Plaies120's bruises
 	// 0.9.41: the wounds a blow can open again: those of a blade, claws, fangs, a point, a tear; not a bruise, a spell's zone, a drawn form
 	inline bool Reopens(std::uint32_t a_chop)
 	{
@@ -638,6 +679,41 @@ namespace PCS::Rules
 			return 0.0f;
 		return std::clamp(std::floor(a_today - m.wrapped), 0.0f, kFoul);
 	}
+	// 0.9.59: how far from white a bandage is, in fifteenths (Field.hlsli, PCS_Wrap): what the setting says, each a little lighter or darker,
+	// always the same for one wound, and one wound's far from the next one's
+	inline constexpr int kTones = 15, kBrowns = 4;
+	inline float Own(std::uint32_t a_id)  // 0 to 1
+	{
+		const double x = static_cast<double>(a_id) * 0.6180339887498949;
+		return static_cast<float>(x - std::floor(x));
+	}
+	inline int Tone(std::uint32_t a_id, float a_setting)
+	{
+		return static_cast<int>(std::lround(std::clamp(a_setting + 0.35f * (Own(a_id) - 0.5f), 0.0f, 1.0f) * static_cast<float>(kTones)));
+	}
+	// 0.9.60: a brown one (the Care add-on's, for the skins a white one glares on) is brown whatever the setting says: four shades of it, told
+	// after the fifteen
+	inline int Cloth(const Skin::Mark& m, float a_setting)
+	{
+		return m.cause & Skin::Mark::kBrown ? kTones + 1 + (std::min)(static_cast<int>(Own(m.id) * static_cast<float>(kBrowns)), kBrowns - 1) : Tone(m.id, a_setting);
+	}
+	// 0.9.60: what the list of care (ProceduralCombatScars_Care.ini) says after an object's "=": how strong it is, and "brown" for a cloth of that
+	// colour. An older DLL reads the number alone
+	struct Listed
+	{
+		float power = 0;
+		bool  brown = false;
+	};
+	inline Listed ListedAs(const std::string& a_text)
+	{
+		char*       end = nullptr;
+		Listed      w{ std::strtof(a_text.c_str(), &end) };
+		std::string rest(end);
+		for (char& c : rest)
+			c = c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c;
+		w.brown = rest.find("brown") != rest.npos;
+		return w;
+	}
 	inline No   MayBandage(const Skin::Mark& m)
 	{
 		return IsBruise(m) ? No::kBruise : m.age >= 2.0f ? No::kClosed : m.rate > 1.01f && m.soiled < kFoul ? No::kAlready : No::kFine;
@@ -652,8 +728,9 @@ namespace PCS::Rules
 		io.born = a_today - (a_speed > 0 ? DaysFor(io.level, io.age, a_real) / (a_speed * (std::max)(io.rate, 1.0f)) : 0.0f);
 	}
 	// a_power: 1 a plain cloth
-	inline void Bandage(Skin::Mark& io, float a_power, float a_today, float a_speed, bool a_real)
+	inline void Bandage(Skin::Mark& io, float a_power, float a_today, float a_speed, bool a_real, bool a_brown = false)
 	{
+		io.cause = a_brown ? io.cause | Skin::Mark::kBrown : io.cause & ~static_cast<std::uint32_t>(Skin::Mark::kBrown);
 		io.wrapped = a_today;
 		io.soiled = 0;
 		if (io.rate > 1.01f) {  // 0.9.41: a clean one over a foul one: nothing more taken off, the new one's power
@@ -681,7 +758,76 @@ namespace PCS::Rules
 		io.rate = 1.0f;
 		io.wrapped = Skin::kNotTold;
 		io.soiled = 0;
+		io.cause &= ~static_cast<std::uint32_t>(Skin::Mark::kBrown);
 		SetBorn(io, a_today, a_speed, a_real);
+	}
+	// 0.9.61 (a test in game, 28/12: a wide wound on each side of the chest, a bandage for each, one laid over the other): a bandage that is
+	// wound round a limb, the chest or the brow is the bandage of every wound it lies on. How it is wound: the same tests as the painting
+	// that draws it (Field.hlsli, PCS_Wrap), to be kept in step with it
+	struct Round
+	{
+		bool     is = false;  // wound round: an arm, a leg, a foot, the chest, the brow. Else a pad, or strips
+		bool     head = false, arm = false, leg = false, foot = false, band = false, brow = false;
+		Skin::V3 at, ax;      // its middle, and the way the limb runs
+		float    wide = 0;    // how far each way along it
+		float    far2 = 0;    // how far from that line at most, squared
+	};
+	inline Round RoundOf(const Skin::Mark& m)
+	{
+		Round       r;
+		const float x = std::fabs(m.at.x), z = m.at.z, half = m.half;
+		const auto  k = m.chop;
+		const bool  deepest = (std::min)(m.level + m.eased, 2u) == 2u, lightest = m.level + m.eased == 0u;  // as it was before its bandage
+		r.head = z > 110.0f;
+		r.arm = !r.head && z > 57.0f && x > 15.5f + (std::max)(0.0f, 92.0f - z) * 0.10f;
+		const bool hand = r.arm && x > 27.6f && z < 78.0f;
+		r.leg = z < (std::min)(66.0f, 59.5f + 0.9f * x) && z > 8.0f;
+		r.foot = !r.head && z <= 8.0f;
+		const bool burn = (k >= 5 && k <= 20) || k == 54 || k == 55 || k == 58;
+		const bool bite = !burn && (k == 2 || k == 21 || k == 26 || k == 43 || k == 44 || k == 52 || k == 53);
+		const bool hole = k == 3 || k == 56;
+		const bool gore = !burn && (deepest || k == 22 || k == 23 || (k >= 27 && k <= 30));
+		const bool small = !burn && !bite && !hole && !gore && half < 3.2f && lightest;
+		const bool trunk = !r.head && !r.arm && !r.leg && !r.foot;
+		r.brow = r.head && z > 125.5f && !hole && !burn && !small;
+		r.band = r.brow || (trunk && !small && !burn && !hole && !bite && (gore || half > 5.5f) && z > 74.5f - 1.1f * (std::max)(x - 3.0f, 0.0f));
+		r.is = !small && (r.arm || r.leg || r.foot || r.band);
+		r.ax = r.arm ? Skin::Unit({ m.at.x < 0.0f ? -0.37f : 0.37f, 0.0f, -0.93f }) : r.foot ? Skin::V3{ 0, 1, 0 } : Skin::V3{ 0, 0, 1 };
+		r.at = m.at;
+		if (r.brow)
+			r.at.z = (std::max)(r.at.z, 127.0f);
+		r.wide = hand     ? std::clamp((std::min)(half, 3.0f) * 0.5f + 1.4f, 1.6f, gore ? 3.0f : 2.4f)
+		         : r.foot ? std::clamp((std::min)(half, 4.0f) * 0.5f + 1.8f, 2.0f, gore ? 3.6f : 3.0f)
+		         : r.brow ? 1.7f
+		         : r.band ? std::clamp((std::min)(half, 8.0f) * 0.6f + 2.5f, 4.0f, 7.5f)
+		                  : std::clamp(std::fabs(Skin::Dot(m.way, r.ax)) * (std::min)(half, 5.0f) + 2.0f + (gore ? 1.5f : 0.0f), 2.4f, gore ? 8.0f : 6.0f);
+		r.far2 = r.brow ? 484.0f : r.band ? 900.0f : hand ? 49.0f : r.foot ? 81.0f : r.arm ? 100.0f : 260.0f;
+		return r;
+	}
+	// is that other wound under this one's bandage: its middle, half a unit inside the cloth at least, on the same limb
+	inline bool Covers(const Skin::Mark& a_round, const Skin::Mark& a_other)
+	{
+		if (a_round.id == a_other.id || (a_round.head != 0) != (a_other.head != 0))
+			return false;
+		const Round r = RoundOf(a_round), o = RoundOf(a_other);
+		if (!r.is || r.head != o.head || r.arm != o.arm || r.leg != o.leg || r.foot != o.foot)
+			return false;
+		const Skin::V3 q = a_other.at, d = q - r.at;
+		const float    u = Skin::Dot(d, r.ax);
+		const Skin::V3 off = d - r.ax * u;
+		if (std::fabs(u) > r.wide - 0.5f || Skin::Dot(off, off) >= r.far2)
+			return false;
+		if (!r.band && q.x * r.at.x <= 0.0f)
+			return false;  // the other arm, the other leg
+		if (r.arm && std::fabs(q.x) <= 15.0f)
+			return false;
+		if (r.leg && q.z >= 61.0f + 0.9f * std::fabs(q.x))
+			return false;  // above the groin's fold
+		if (r.foot)
+			return q.z < 11.0f;
+		if (r.band && !r.brow)
+			return q.z > 72.0f - 1.1f * (std::max)(std::fabs(q.x) - 3.0f, 0.0f) && std::fabs(q.x) < 16.5f;
+		return true;
 	}
 	// true: nothing left of it
 	inline bool Balm(Skin::Mark& io, float a_power, float a_today)

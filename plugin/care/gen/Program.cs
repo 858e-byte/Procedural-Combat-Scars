@@ -4,6 +4,8 @@
 //
 // An ESL with bandages, balms and scissors of their own, described, and their recipes. The DLL does all the work: it knows them by their
 // ids (ProceduralCombatScars_Care.ini) and gives the French texts (Care.cpp, Translate). Models and sounds: the game's own.
+// 0.9.60: brown bandages, for the skins a white one glares on. Their cloth is ours (models\make_brown.py), on the game's own model.
+// The ids are kept in saves: a new object goes at the end, never between two others.
 // Usage: dotnet run -c Release (from this folder). Master: Skyrim.esm only.
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
@@ -85,6 +87,32 @@ Recipe("PCSC_RecipeBalm", healingBalm.FormKey, 2, Cookpot, (S(0x10394D), 1), (S(
 Recipe("PCSC_RecipeBalmStrong", strongBalm.FormKey, 1, Cookpot, (healingBalm.FormKey, 1), (S(0x3AD72), 1));               // troll fat
 Recipe("PCSC_RecipeScissors", scissors.FormKey, 1, Forge, (S(0x5ACE4), 1));                                               // an iron ingot
 
+// 0.9.60: brown, on the skin too (the DLL: "brown" in ProceduralCombatScars_Care.ini)
+var brown = Medicine(0x80F, "PCSC_BandageBrown", "Brown Bandage", cloth, Linen, 0.1f, 5, ClothUp, ClothUp, ClothDown);
+var brownHoney = Medicine(0x810, "PCSC_BandageBrownHoney", "Brown Honey Bandage", honeyed, Linen, 0.1f, 16, ClothUp, ClothUp, ClothDown);
+TextureSet Dyed(uint id, string edid, string relief)
+{
+    var t = mod.TextureSets.AddNew(edid);
+    if (t.FormKey.ID != id) throw new Exception($"{edid} must be 0x{id:X}");
+    t.Diffuse = "PCS\\ClothBrown.dds";
+    t.Flags = default(TextureSet.Flag);  // told, as the game's own do
+    t.NormalOrGloss = relief;  // the game's own: the folds of that model
+    return t;
+}
+var dyed = new[] { Dyed(0x811, "PCSC_ClothBrown1", "Clutter\\Ruins\\RuinsLinen01_n.dds"), Dyed(0x812, "PCSC_ClothBrown2", "Clutter\\Ruins\\RuinsLinen02_n.dds") };
+foreach (var a in new[] { brown, brownHoney })
+{
+    a.Model.AlternateTextures = [];
+    for (int i = 0; i < dyed.Length; ++i)  // the model's two shapes, in its own order
+    {
+        var t = new AlternateTexture { Name = $"LinenSheet08:{i}", Index = i };
+        t.NewTexture.SetTo(dyed[i]);
+        a.Model.AlternateTextures.Add(t);
+    }
+}
+Recipe("PCSC_RecipeBandageBrown", brown.FormKey, 3, Cookpot, (bandage.FormKey, 3), (S(0x6F993), 1));                      // boiled with firewood: the bark dyes it
+Recipe("PCSC_RecipeBandageBrownHoney", brownHoney.FormKey, 1, Cookpot, (brown.FormKey, 1), (S(0x10394D), 1));             // honey
+
 var outDir = Path.Combine(care, "out");
 Directory.CreateDirectory(outDir);
 var file = Path.Combine(outDir, PluginName);
@@ -94,5 +122,6 @@ using var w = SkyrimMod.CreateFromBinaryOverlay(file, SkyrimRelease.SkyrimSE);  
 if (!w.ModHeader.Flags.HasFlag(SkyrimModHeader.HeaderFlag.Small) || w.EnumerateMajorRecords().Max(r => r.FormKey.ID) > 0xFFF) throw new Exception("not a light plugin");
 Console.WriteLine($"{PluginName}: {w.EnumerateMajorRecords().Count()} records, masters: {string.Join(", ", w.ModHeader.MasterReferences.Select(m => m.Master.FileName))}");
 foreach (var a in w.Ingestibles) Console.WriteLine($"  {a.FormKey.ID:X} {a.Name} | {a.Model?.File} | {w.MagicEffects.First(e => e.FormKey == a.Effects[0].BaseEffect.FormKey).Description}");
+foreach (var a in w.Ingestibles.Where(a => a.Model?.AlternateTextures?.Count > 0)) Console.WriteLine($"  {a.FormKey.ID:X} cloth: {string.Join(", ", a.Model.AlternateTextures.Select(t => $"{t.Name} #{t.Index} -> {w.TextureSets.First(x => x.FormKey == t.NewTexture.FormKey).Diffuse}"))}");
 foreach (var m in w.MiscItems) Console.WriteLine($"  {m.FormKey.ID:X} {m.Name} | {m.Model?.File}");
 foreach (var r in w.ConstructibleObjects) Console.WriteLine($"  {r.EditorID}: {r.CreatedObject.FormKey} x{r.CreatedObjectCount} @ {r.WorkbenchKeyword.FormKey} from {string.Join(" + ", r.Items!.Select(i => $"{i.Item.Item.FormKey} x{i.Item.Count}"))}");

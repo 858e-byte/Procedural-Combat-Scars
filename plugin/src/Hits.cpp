@@ -6,6 +6,8 @@
 // only, never a blow that was blocked. Spells come from the game (SpellSink), their place from Core Impact Framework when it saw it.
 #include "Hits.h"
 
+#include "Cause.h"
+#include "Given.h"
 #include "Magic.h"
 #include "Rules.h"
 #include "Scars.h"
@@ -321,6 +323,13 @@ namespace PCS::Hits
 			if (Settings::Get().debugLog)
 				logger::info("blow ({}) by {}{}: {}{}{}, {:.1f} points by {} (hurt {:.2f}; {:.0f} of {:.0f} health left), place {}, swing {}", a_t.source, attacker ? attacker->GetDisplayFullName() : "?", other ? std::format(" on {}", player->GetDisplayFullName()) : "",
 					Rules::kNames[kind].en, a_t.power ? ", power" : "", a_t.crit ? ", critical" : "", points, said, s.blow.hurt, now, full, s.placed ? "told" : "not told", how);
+			if (Given::Ask(s, player, attacker)) {  // 0.9.53: another plugin knows that weapon
+				if (!s.look.shape) {
+					if (Settings::Get().debugLog)
+						logger::info("  another plugin's: it leaves nothing");
+					return;
+				}
+			}
 			const auto was = Scars::Newest();
 			Scars::Take(s);
 			{
@@ -424,10 +433,15 @@ namespace PCS::Hits
 				if (a_event->caster && a_event->caster.get() == a_event->target.get())
 					return RE::BSEventNotifyControl::kContinue;  // what they do to themself
 				const auto on = a_event->target->GetFormID();
-				if (on != 0x14 && !Wanted(a_event->target->As<RE::Actor>(), a_event->caster ? a_event->caster->GetFormID() : 0))
-					return RE::BSEventNotifyControl::kContinue;
-				const int family = FamilyOf(effect);
+				const int  family = FamilyOf(effect);
 				if (family < 0)
+					return RE::BSEventNotifyControl::kContinue;
+				// 0.9.56: asked here, as the game does: a moment later the one it killed would no longer meet "not dead"
+				if (!Cause::Holds(effect->conditions, a_event->target.get(), a_event->caster.get())) {
+					Spared(effect, a_event->target.get(), "its conditions do not hold for them");
+					return RE::BSEventNotifyControl::kContinue;
+				}
+				if (on != 0x14 && !Wanted(a_event->target->As<RE::Actor>(), a_event->caster ? a_event->caster->GetFormID() : 0))
 					return RE::BSEventNotifyControl::kContinue;
 				const auto what = a_event->magicEffect, by = a_event->caster ? a_event->caster->GetFormID() : RE::FormID{ 0 };
 				SKSE::GetTaskInterface()->AddTask([what, by, family, on]() { Burn(what, by, family, on); });
@@ -435,6 +449,22 @@ namespace PCS::Hits
 			}
 
 		private:
+			// 0.9.56: reached, not hurt: told once for each effect and each one
+			static void Spared(RE::EffectSetting* a_effect, RE::TESObjectREFR* a_on, const char* a_why)
+			{
+				static std::mutex              lock;
+				static std::set<std::uint64_t> told;
+				if (!Settings::Get().debugLog)
+					return;
+				std::scoped_lock l(lock);
+				if (told.size() > 512)
+					told.clear();
+				const char* name = a_effect->GetFullName();
+				const char* who = a_on->GetName();
+				if (told.insert(static_cast<std::uint64_t>(a_effect->GetFormID()) << 32 | a_on->GetFormID()).second)
+					logger::info("spell effect '{}' reached {}, no mark: {}", name ? name : "", a_on->GetFormID() == 0x14 ? "you" : who ? who : "", a_why);
+			}
+
 			static void Burn(RE::FormID a_what, RE::FormID a_by, int a_family, RE::FormID a_on)  // main thread
 			{
 				auto* player = RE::TESForm::LookupByID<RE::Actor>(a_on);  // the one it struck
@@ -442,6 +472,12 @@ namespace PCS::Hits
 				auto* caster = RE::TESForm::LookupByID<RE::Actor>(a_by);
 				if (!player || !effect || !player->Is3DLoaded() || (player->IsDead() && a_on == 0x14) || (a_on != 0x14 && !Scars::Known(a_on)))
 					return;
+				// 0.9.56 (26/12): the holy auras and Flame Cloak marked the followers, whom the game did not hurt
+				const auto source = Cause::Of(effect, player, caster);
+				if (source.effect && !source.acts)
+					return Spared(effect, player, "that spell's own conditions do not hold for them");
+				if ((source.aura || a_family == Magic::kSun) && Cause::Friends(player, caster))
+					return Spared(effect, player, "a friend's aura or holy light");
 				Scars::Spell s;
 				s.cast.family = a_family;
 				s.by = a_by;

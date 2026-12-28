@@ -13,6 +13,7 @@
 //   [3 + 4i] xyz: the way the skin faces there (unit)                w: half its width
 //   [4 + 4i] x: age 0 fresh, 1 scab, 2 pink, 3 healed (between: blended)  y: seed (negative, -(seed + 1 + 100 x dressing): bandaged)  z: strength 0..1
 //            w: how deep it reaches (a mace: its bruise's radius)
+//            dressing: 1 to 6 its kind, + 7 x how dirty (0 to 3), + 28 x its colour (0 white to 15 raw linen, 16 to 19 brown); the seed stays under 97
 //
 // A cut is where the blade's PLANE (its run and the skin's facing) meets the skin: a long one goes over the chest and into the
 // hollows, it is not a flat stamp.
@@ -34,6 +35,8 @@ static float4 PCS_Over = 0;    // a colour of its own (rgb x how much, how much)
 static float  PCS_Gloss = 0;
 static bool   PCS_Gone = false;  // nothing to draw here: the gap of a split ear
 static float  PCS_Grey = 0;    // how much of the skin's colour is lost
+static float  PCS_Cloth = 0;   // 0.9.61: how much of a bandage lies here already (PCS_Wrap): the next one joins it, no border between them
+static float4 PCS_Bled = 0;    // 0.9.61: the blood come through the bandages here (rgb x how much, how much)
 
 float PCS_Hash(float3 p)
 {
@@ -56,8 +59,16 @@ float PCS_Cloud(float3 p)
 
 void PCS_Tint(float3 a_mul, float a_k) { PCS_Mul *= lerp(1.0, a_mul, saturate(a_k)); }
 
+// 0.9.56: a fresh blow's blood and raw flesh brought down to the blood the game and other mods leave beside them (on a picture of the game of
+// 26/12, theirs was four fifths as red as ours, two thirds as green and blue). 0.9.55 went by the colour and by a fifth: what was seen had
+// lost 6%, and the raw flesh, the lightest of all, nothing. Now set for each wound in PCS_Field, the fresher the more, for all that is red
+// in it: blood, raw flesh, muscle. Bone, teeth, fat, pus keep their colour (their green is more than 0.62 of their red).
+// To darken more or less: these numbers, then tools\bake_shader.ps1. No cache to clear
+static const float3 PCS_BLOOD = float3(0.72, 0.55, 0.55);
+static float3       PCS_Dark = 1.0;
 void PCS_Paint(float3 a_col, float a_k)
 {
+	a_col *= lerp(1.0, PCS_Dark, saturate(12.0 * (0.62 * a_col.r - a_col.g)));
 	// kept multiplied by how much: no division in what the compiler copies some sixty times
 	PCS_Over = lerp(PCS_Over, float4(a_col, 1.0), saturate(a_k));
 }
@@ -88,11 +99,16 @@ float PCS_Blood(float3 mp, float3 d, float3 a_n, float3 a_run, float a_half, flo
 //   a bite, claws: a thick pad, domed, the blood well through it             an arrow: a round tight plug, thick
 //   deep, torn, open to the bone: a big field dressing, many turns, soaked   a big one on the trunk: a wide band around the chest
 //   the brow, the scalp: a band around the head                             honey: the same linen, amber
-float PCS_Wrap(float3 mp, float3 a_nrm, float4 P, float4 A, float4 N, float4 S, float a_look, float a_soiled, inout float io_h)
+// 0.9.55 (a player: a wound on the outside of the pelvis, and the whole crotch was wrapped too): a thigh's turns stop at the groin's fold,
+// a belt stays above it, a wound in the groin gets a pad, and nothing is wound over what a man's body has in front there
+// (measured on 3BA, UBE, HIMBO and the game's own: the crotch at 60 to 64, the thighs' fronts under y = 2 + 1.2 |x|)
+// 0.9.59 (a player: bandages all of one white, glaring on a dark skin): a_tone, from white (0, as before) to the game's own linen wraps (15);
+// half way, the cloth of the roll in the hand. 0.9.60: 16 to 19, a brown one, made for dark skins: four shades of it
+float PCS_Wrap(float3 mp, float3 a_nrm, float4 P, float4 A, float4 N, float4 S, float a_look, float a_soiled, float a_tone, inout float io_h)
 {
 	const float3 d = mp - P.xyz;
 	const float  x = abs(P.x), k = P.w;
-	const bool   head = P.z > 110.0, arm = !head && P.z > 57.0 && x > 15.5 + max(0.0, 92.0 - P.z) * 0.10, hand = arm && x > 27.6 && P.z < 78.0, leg = P.z < 66.0 && P.z > 8.0;
+	const bool   head = P.z > 110.0, arm = !head && P.z > 57.0 && x > 15.5 + max(0.0, 92.0 - P.z) * 0.10, hand = arm && x > 27.6 && P.z < 78.0, leg = P.z < min(66.0, 59.5 + 0.9 * x) && P.z > 8.0;
 	const bool   foot = !head && P.z <= 8.0;   // 0.9.40: below the ankle (the ankle is a leg's)
 	const int    lvl = a_look > 0.5 ? (int)fmod(a_look - 1.0, 3.0) : -1;   // -1: not told (a test, an older DLL)
 	const bool   honey = a_look > 3.5;
@@ -103,8 +119,12 @@ float PCS_Wrap(float3 mp, float3 a_nrm, float4 P, float4 A, float4 N, float4 S, 
 	const bool   small = !burn && !bite && !hole && !gore && A.w < 3.2 && (lvl == 0 || (lvl < 0 && A.w < 1.6));
 	const bool   trunk = !head && !arm && !leg && !foot;
 	const bool   brow = head && P.z > 125.5 && !hole && !burn && !small;   // the head is told from the ground: the eyes about 124, the brow 129
-	const bool   band = brow || (trunk && !small && !burn && !hole && !bite && (gore || A.w > 5.5));
+	const bool   band = brow || (trunk && !small && !burn && !hole && !bite && (gore || A.w > 5.5) && P.z > 74.5 - 1.1 * max(x - 3.0, 0.0));
 	const float3 ax = arm ? normalize(float3(sign(P.x) * 0.37, 0.0, -0.93)) : foot ? float3(0, 1, 0) : float3(0, 0, 1);   // a foot points forward
+	// 0.9.61 (a test in game, 28/12: two wounds on the trunk, and their bandages lay one over the other): a bandage put where another one
+	// lies joins it. No border, shadow or step between the two, the turns of one going on in the other, and the blood of both come through
+	const bool   around = !small && (arm || leg || foot || band);   // wound round a limb, the chest, the head: the cloth goes behind it too
+	const float  under = PCS_Cloth;
 	const float  rag = 0.10 * (PCS_Noise(mp * 2.2) - 0.5) + 0.04 * (PCS_Noise(mp * 9.0) - 0.5);
 	const float3 B = cross(N.xyz, A.xyz);
 	const float2 at = float2(dot(d, A.xyz), dot(d, B));
@@ -144,25 +164,33 @@ float PCS_Wrap(float3 mp, float3 a_nrm, float4 P, float4 A, float4 N, float4 S, 
 			edge = min(edge, mp.x * P.x > 0.0 ? 9.0 : -9.0);
 		if (arm)
 			edge = min(edge, abs(mp.x) - 15.0);
+		if (leg)
+			edge = min(edge, 0.74 * (61.0 + 0.9 * abs(mp.x) - mp.z));   // 0.9.55: up to the groin's fold
 		if (foot)
 			edge = min(edge, 11.0 - mp.z);   // not up the leg
 		else if (band && !brow)
 			// the chest, not the arms beside it: past the sides of the chest only the skin that faces out (a flank), never an arm's front
 			// or its inside, which faces the chest
-			edge = min(edge, min(16.5 - abs(mp.x), max(13.0 - abs(mp.x), (a_nrm.x * sign(mp.x) - 0.35) * 4.0)));
+			edge = min(edge, min(0.67 * (mp.z - 72.0 + 1.1 * max(abs(mp.x) - 3.0, 0.0)),   // 0.9.55: above that fold
+				min(16.5 - abs(mp.x), max(13.0 - abs(mp.x), (a_nrm.x * sign(mp.x) - 0.35) * 4.0))));
 		// 0.9.43: a whole number of turns round the limb (no seam behind it), and a second pass laid across the first, as a real one is wound
 		const float3 inward = N.xyz - dot(N.xyz, ax) * ax;   // the limb's own middle: behind the wound, not the wound itself (the folds met on it)
-		const float3 about = off + inward / max(length(inward), 0.2) * (arm ? 3.4 : leg ? 7.0 : trunk ? 9.5 : brow ? 7.0 : 2.5);
+		float3       about = off + inward / max(length(inward), 0.2) * (arm ? 3.4 : leg ? 7.0 : trunk ? 9.5 : brow ? 7.0 : 2.5);
+		// 0.9.61: round the chest, its own middle, the same for every band there; and the turns counted along the limb from the body, not
+		// from the wound, with nothing of the wound's seed in them: two bandages that meet are wound as one
+		if (band && !brow)
+			about = float3(mp.x, mp.y - 0.5, 0.0);
 		const float  round_ = atan2(dot(about, e1), dot(about, e2)) / 6.2832;
-		const float  w = gore || band ? 1.25 : 1.45, kk = u / w + (arm ? 2.0 : leg ? 4.0 : trunk ? 5.0 : 1.0) * round_ + 0.25 * (PCS_Noise(mp * 0.35 + S.y) - 0.5), t = frac(kk), turn = floor(kk);
+		const float  ua = dot(mp, ax);
+		const float  w = gore || band ? 1.25 : 1.45, kk = ua / w + (arm ? 2.0 : leg ? 4.0 : trunk ? 5.0 : 1.0) * round_ + 0.25 * (PCS_Noise(mp * 0.35) - 0.5), t = frac(kk), turn = floor(kk);
 		along = round_ * 6.2832 * (arm ? 3.4 : leg ? 7.5 : trunk ? 11.0 : brow ? 7.5 : 3.0);
 		across = (t - 0.5) * w;
 		lift = 0.07 * t + (bite || hole || gore ? 0.12 : 0.05 * (band ? 1.0 : 0.0)) * bulge;   // each turn rises over the one before; the pad under them
-		shade = lerp(0.58, 1.0, smoothstep(0.0, 0.30, t)) * (0.95 + 0.10 * PCS_Hash(float3(turn, S.y, 1.7)));   // the shadow under its edge
+		shade = lerp(0.58, 1.0, smoothstep(0.0, 0.30, t)) * (0.95 + 0.10 * PCS_Hash(float3(turn, 3.0, 1.7)));   // the shadow under its edge
 		ridge = smoothstep(0.80, 1.0, t);                         // the edge itself, rolled
 		if (!(brow || hand || foot))
 		{
-			const float wc = 2.7 * w, kc = u / wc - (arm ? 1.0 : 2.0) * round_ + 0.31 + 0.12 * (PCS_Noise(mp * 0.3 + S.y + 4.0) - 0.5), tc = frac(kc);
+			const float wc = 2.7 * w, kc = ua / wc - (arm ? 1.0 : 2.0) * round_ + 0.31 + 0.12 * (PCS_Noise(mp * 0.3 + 4.0) - 0.5), tc = frac(kc);
 			const float most = 0.44, in2 = min(tc, most - tc) * wc;      // how far inside the crossing band, model units
 			const float on2 = smoothstep(-0.02, 0.06, in2);
 			shade = lerp(shade * lerp(0.66, 1.0, smoothstep(0.0, 0.40, -in2)), 1.02 - 0.20 * smoothstep(0.22, 0.0, in2), on2);   // its shadow on those under it
@@ -205,12 +233,17 @@ float PCS_Wrap(float3 mp, float3 a_nrm, float4 P, float4 A, float4 N, float4 S, 
 		shade = lerp(1.0, 0.70, (1.0 - smoothstep(0.0, 0.14, abs(strip))) * smoothstep(0.0, 0.3, pad));   // a strip's edge on the pad
 		ridge = smoothstep(0.35, 0.0, pad) * step(0.0, pad) * (1.0 - onStrip);   // the folded rim
 	}
+	// 0.9.55: not over what stands out in front of the crotch, unless the wound itself is there
+	const float front = leg ? 2.0 : 7.5;
+	if (!small && !(P.z > 46.0 && P.z < 73.0 && P.y > front - 1.0 + 1.18 * x))
+		edge = min(edge, max(0.65 * (front + 1.18 * abs(mp.x) - mp.y), max(mp.z - 73.0, 46.0 - mp.z)));
 	// the skin along the edge, in its shadow
 	const float out_ = -edge, fall = small ? 0.3 : 0.9;
 	if (out_ > 0.0 && out_ < fall)
-		PCS_Tint(float3(0.72, 0.66, 0.64), (small ? 0.30 : 0.55) * smoothstep(fall, 0.0, out_));
-	const float in_ = smoothstep(-0.05, 0.08, edge);
-	if (in_ < 0.004)
+		PCS_Tint(float3(0.72, 0.66, 0.64), (small ? 0.30 : 0.55) * smoothstep(fall, 0.0, out_) * (1.0 - under));
+	// 0.9.61: a pad, or strips, where a bandage lies already are not laid on it: their blood alone comes through that one (at the end)
+	const float in0 = smoothstep(-0.05, 0.08, edge), in_ = around ? in0 : in0 * (1.0 - under);
+	if (in0 < 0.004)
 		return 0.0;
 	// the weave: threads both ways, loose, some thicker; and the fluff. A strip of tape: fine ribs its length; a burn's gauze: open
 	const float wa = sin(along * 21.0 + 1.3 * PCS_Noise(mp * 3.0)), wb = sin(across * 21.0 + 1.3 * PCS_Noise(mp * 3.0 + 7.0));
@@ -231,21 +264,26 @@ float PCS_Wrap(float3 mp, float3 a_nrm, float4 P, float4 A, float4 N, float4 S, 
 	// 0.9.43 (seen in game: too dark): yellowed and dusty, never dark
 	linen = lerp(linen, linen * float3(0.92, 0.87, 0.76), 0.60 * day);
 	linen = lerp(linen, float3(0.60, 0.52, 0.41), 0.34 * day * patches);
-	linen = lerp(linen, linen * 0.90, day * (1.0 - smoothstep(0.0, 0.5, edge)));
+	linen = lerp(linen, linen * 0.90, day * (1.0 - smoothstep(0.0, 0.5, edge)) * (1.0 - under));
 	if (honey)
 	{
 		// soaked in honey: a pale gold, deeper where it pooled (it was one flat orange)
 		const float pool = smoothstep(0.35, 0.75, PCS_Cloud(mp * 0.8 + S.y + 13.0));
 		linen = lerp(linen, linen * lerp(float3(1.0, 0.90, 0.68), float3(0.98, 0.78, 0.44), pool), 0.80);
 	}
+	linen *= a_tone > 15.5 ? lerp(float3(0.50, 0.35, 0.28), float3(0.34, 0.23, 0.19), (a_tone - 16.0) / 3.0) : lerp(1.0, float3(0.46, 0.40, 0.32), a_tone / 15.0);   // before the blood: a stain keeps its colour
 	linen *= 1.0 - 0.13 * fold;
 	linen *= (0.86 + 0.14 * weave) * (0.94 + 0.08 * fluff) * shade * (1.0 + 0.10 * ridge);
-	linen *= lerp(small ? 0.92 : 0.88, 1.0, smoothstep(0.0, small ? 0.1 : 0.35, edge));   // thick: its border rounds off, darker
+	linen *= lerp(lerp(small ? 0.92 : 0.88, 1.0, smoothstep(0.0, small ? 0.1 : 0.35, edge)), 1.0, under);   // thick: its border rounds off, darker (0.9.61: not on another bandage)
 	// the blood that came through: wet and red the first day, then brown, its rim darker where it dried. Further on a deep one, a bite;
 	// a burn weeps yellow instead; a strip of tape hardly stains
 	const float spread = (gore ? 1.6 : bite || hole ? 1.25 : 1.0) * (1.0 + 0.06 * a_soiled);   // 0.9.41: an old one, soaked further
 	// it runs along the threads: an uneven border, drawn out along the cloth
-	const float soak = length(float2(at.x / ((min(A.w, 5.0) + 0.7) * spread), at.y / ((N.w + 1.1) * spread))) + 0.8 * (PCS_Cloud(mp * 0.9 + 3.0) - 0.5) + 0.22 * (PCS_Noise(float3(along * 1.2, across * 7.0, S.y)) - 0.5);
+	// 0.9.61 (a test in game, 28/12: a wound on the belly, and its blood on the back of the bandage too): where the cloth goes round, the
+	// blood comes through on the wound's side only. How far behind the wound this point is, in the limb's own thickness: 0 beside it, 1 at
+	// its flank, 2 right behind
+	const float deep = around ? -dot(d, N.xyz) / (hand ? 2.0 : arm ? 3.4 : leg ? 7.0 : trunk ? 9.5 : brow ? 7.0 : 2.5) : 0.0;
+	const float soak = length(float2(at.x / ((min(A.w, 5.0) + 0.7) * spread), at.y / ((N.w + 1.1) * spread))) + 0.8 * (PCS_Cloud(mp * 0.9 + 3.0) - 0.5) + 0.22 * (PCS_Noise(float3(along * 1.2, across * 7.0, S.y)) - 0.5) + 3.0 * smoothstep(0.6, 1.4, deep);
 	const float lasts = saturate((gore ? 2.9 : 2.4) - S.x + 0.20 * a_soiled), much = small ? 0.45 : 1.0;
 	const float stain = (0.62 * smoothstep(1.20, 0.75, soak) + 0.38 * smoothstep(0.85, 0.20, soak)) * lasts * much, rim = smoothstep(0.22, 0.0, abs(soak - 1.02)) * lasts * saturate(S.x * 3.0) * much;
 	// 0.9.43: dried blood on a cloth is a red brown, rust at its border: it was near black
@@ -254,16 +292,22 @@ float PCS_Wrap(float3 mp, float3 a_nrm, float4 P, float4 A, float4 N, float4 S, 
 		blood = lerp(float3(0.80, 0.68, 0.36), float3(0.62, 0.48, 0.24), saturate(S.x));
 	if (!burn)
 		blood = lerp(blood, float3(0.40, 0.22, 0.14), 0.45 * day);   // old blood: brown
+	linen = linen * (1.0 - PCS_Bled.a) + PCS_Bled.rgb * (0.80 + 0.30 * weave) * lerp(shade, 1.0, 0.5);   // 0.9.61: of the wound beside it, in the bandage this one joins
 	linen = lerp(linen, blood * (0.80 + 0.30 * weave) * (1.0 - 0.10 * fold) * lerp(shade, 1.0, 0.5), (burn ? 0.55 : 0.86) * stain);
 	linen = lerp(linen, blood * 0.82, (burn ? 0.35 : 0.38) * rim);
 	// foul: a yellow-green seep around the stain, what the wound weeps into it
 	const float seep = smoothstep(0.30, 0.0, abs(soak - 1.25)) * saturate(a_soiled - 2.0) * much;
 	linen = lerp(linen, float3(0.74, 0.69, 0.42), 0.40 * seep);
 	PCS_Over = lerp(PCS_Over, float4(linen, 1.0), in_);
+	// 0.9.61: a pad that was not laid: its blood on the bandage that is there; and all of it kept for the bandage that comes over this one
+	const float mine = saturate((burn ? 0.55 : 0.86) * stain + (burn ? 0.35 : 0.38) * rim);
+	PCS_Over.rgb = lerp(PCS_Over.rgb, blood * (0.80 + 0.30 * weave) * PCS_Over.a, mine * (in0 - in_));
+	PCS_Bled = lerp(PCS_Bled, float4(blood * mine, mine) + PCS_Bled * (1.0 - mine), in0);
+	PCS_Cloth = max(PCS_Cloth, in_);
 	const float shine = small ? -0.45 : burn ? -0.25 : -0.6;               // matte linen; tape and greasy gauze a little less
 	PCS_Gloss = lerp(PCS_Gloss, shine + (honey ? 0.25 : 0.0) + 0.05 * stain * saturate(1.0 - S.x), in_);   // the fresh blood a little wet
 	PCS_Core = max(PCS_Core, in_);
-	const float thick = (small ? 0.05 : gore ? 0.34 : burn ? 0.12 : 0.24) * smoothstep(-0.05, 0.35, edge);
+	const float thick = (small ? 0.05 : gore ? 0.34 : burn ? 0.12 : 0.24) * lerp(smoothstep(-0.05, 0.35, edge), 1.0, under);
 	io_h = lerp(io_h, thick + lift - 0.035 * fold + 0.035 * ridge + 0.018 * weave + 0.01 * fluff, in_);
 	return in_;
 }
@@ -319,6 +363,9 @@ float PCS_Field(float3 mp, float a_px, float3 a_nrm)
 		S.y -= 100.0 * floor(S.y / 100.0);
 		const float3 d = mp - P.xyz;
 		const float  kind = P.w;
+		// a blow's (not a spell's: 5 to 20, 54 to 58), not under a bandage, nor in a beast's coat, where dark blood would not be seen
+		const bool   blow = kind < 4.5 || (kind > 20.5 && kind < 53.5) || kind > 99.5;
+		PCS_Dark = blow && !wrapped && PCSScars[0].y < 0.5 ? lerp(1.0, PCS_BLOOD, saturate(1.0 - S.x)) : 1.0;
 		[branch] if (kind > 4.5 && kind < 20.5) {
 #	if defined(PCS_SKIN)
 			height += PCS_Zone(mp, a_nrm, a_px, P, A, N, S);
@@ -328,11 +375,12 @@ float PCS_Field(float3 mp, float a_px, float3 a_nrm)
 		[branch] if (kind > 39.5) {                                                     // 0.9.8: More.hlsli; 100 and more (0.9.9): Forms.hlsli
 #	if defined(PCS_SKIN)
 			if (kind > 99.5)
-				height += PCS_Forms(mp, a_px, P, A, N, S);
+				height += PCS_Forms(mp, a_nrm, a_px, P, A, N, S);
 			else
 				height += PCS_More(mp, a_px, P, A, N, S);
 #	else
-			PCS_Core = max(PCS_Core, smoothstep(1.15, 0.90, length(float2(dot(d, A.xyz) / max(A.w, 0.1), dot(d, cross(N.xyz, A.xyz)) / max(N.w * 2.0, 0.3)))) * S.z);
+			if (kind < 219.5)  // 0.9.53: another plugin's shape leaves a tattoo as it is
+				PCS_Core = max(PCS_Core, smoothstep(1.15, 0.90, length(float2(dot(d, A.xyz) / max(A.w, 0.1), dot(d, cross(N.xyz, A.xyz)) / max(N.w * 2.0, 0.3)))) * S.z);
 #	endif
 			continue;
 		}
@@ -513,6 +561,7 @@ float PCS_Field(float3 mp, float a_px, float3 a_nrm)
 		PCS_Core = max(PCS_Core, core);
 	}
 	// the bandages, over everything
+	PCS_Dark = 1.0;
 	[loop] for (uint j = 0; j < n; ++j)
 		[branch] if (PCSScars[4 + 4 * j].y < 0.0)
 		{
@@ -520,9 +569,11 @@ float PCS_Field(float3 mp, float a_px, float3 a_nrm)
 			S.y = -S.y - 1.0;
 			float       look = floor(S.y / 100.0);   // 0.9.40: the dressing (Scars.cpp), then the seed alone
 			S.y -= 100.0 * look;
+			const float tone = floor(look / 28.0);   // 0.9.59: + 28 x its colour, 0 to 19: each bandage its own (Rules.h, Cloth)
+			look -= 28.0 * tone;
 			const float soiled = floor(look / 7.0);  // 0.9.41: + 7 x how dirty, 0 clean to 3 foul
 			look -= 7.0 * soiled;
-			PCS_Wrap(mp, a_nrm, PCSScars[1 + 4 * j], PCSScars[2 + 4 * j], PCSScars[3 + 4 * j], S, look, soiled, height);
+			PCS_Wrap(mp, a_nrm, PCSScars[1 + 4 * j], PCSScars[2 + 4 * j], PCSScars[3 + 4 * j], S, look, soiled, tone, height);
 		}
 	return height;
 }

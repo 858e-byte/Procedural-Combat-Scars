@@ -16,9 +16,11 @@
 #include "Scars.h"
 #include "Settings.h"
 #include "ShaderHook.h"
+#include "Words.h"
 
 #define _SILENCE_CXX17_CODECVT_HEADER_DEPRECATION_WARNING
 #include <filesystem>
+#include <optional>
 #pragma warning(push, 0)
 #include "SKSEMenuFramework/SKSEMenuFramework.h"
 #pragma warning(pop)
@@ -30,7 +32,8 @@ namespace PCS::Menu
 	{
 		namespace UI = Fit;  // ImGui, its items made to fit the window
 
-		const char* T(const char* a_en, const char* a_fr) { return Scars::French() ? a_fr : a_en; }
+		using Words::T;
+		using Words::With;
 
 		template <class F>
 		void Do(F&& f)
@@ -163,7 +166,10 @@ namespace PCS::Menu
 				                    v.shape == Rules::kEar ? T(", split ear", ", oreille fendue") : v.shape == Rules::kSplit ? (v.head ? T(", split", ", fendu") : v.age < 1.5f ? T(", open wound", ", plaie ouverte") : "") : "";
 				const std::string more = Rules::IsMore(v.shape) ? std::string(", ") + T(Rules::kMoreNames[v.shape - Rules::kMoreFirst].en, Rules::kMoreNames[v.shape - Rules::kMoreFirst].fr) :
 				                         Forms::Is(v.shape)   ? std::string(", ") + Forms::Name(v.shape) : std::string();
-				UI::Text("%s%s%s", what.c_str(), worse, more.c_str());
+				if (Looks::Is(v.shape))  // 0.9.53: another plugin's
+					UI::Text("%s", (Looks::All().There(v.shape) ? Looks::All().Name(v.shape, Scars::French()) : std::string(T("a mark whose mod is not there", "une marque dont le mod n'est plus là"))).c_str());
+				else
+					UI::Text("%s%s%s", what.c_str(), worse, more.c_str());
 				UI::SameLine();
 				UI::TextDisabled("(%s%s, %s%s)", v.head ? T("head, ", "tête, ") : "", levels[(std::min)(v.level, 2u)], v.stays ? T("stays", "reste") : T("will fade", "s'effacera"),
 					v.skins ? "" : T(", covered now", ", couverte en ce moment"));
@@ -288,10 +294,14 @@ namespace PCS::Menu
 			if (have.empty())
 				UI::TextDisabled("%s", T("Nothing. Look for linen wraps, honey, troll fat, blue mountain flowers, wheat", "Rien. Cherche de la toile de lin, du miel, de la graisse de troll, des fleurs de montagne bleues, du blé"));
 			UI::TextDisabled("%s", T("No need to come here: in your inventory, choose a linen wrap to bandage the worst wound, or eat a balm. Here you can choose which wound.", "Pas besoin de venir ici : dans ton inventaire, choisis une toile de lin pour bander la pire plaie, ou mange un baume. Ici, tu peux choisir quelle plaie."));
+			const auto list = Scars::List();
+			if (const int need = static_cast<int>(std::ranges::count(list, Rules::No::kFine, &Scars::View::bandage)); need > 1 && bandages > 1)  // 0.9.55
+				if (UI::Button(With(T("Bandage {} wounds of {}, the worst first", "Bander {} plaies sur {}, les pires d'abord"), { (std::min)(bandages, need), need }).c_str(), UI::ImVec2{ 0.0f, 0.0f }))
+					Do([]() { Care::BandageAll(); });
 			if (UI::Button(T("Treat the worst one", "Soigner la pire"), UI::ImVec2{ 290.0f, 0.0f }))
 				Do([]() { Care::Worst(); });
 			UI::SameLine();
-			if (UI::Button(T("To try: 2 bandages, 2 balms, scissors", "Essai : 2 bandages, 2 baumes, ciseaux"), UI::ImVec2{ 0.0f, 0.0f }))
+			if (UI::Button(T("To try: bandages, balms, scissors", "Essai : bandages, baumes, ciseaux"), UI::ImVec2{ 0.0f, 0.0f }))
 				Do([]() { Care::GiveForTest(); });
 			UI::TextDisabled("%s", T("A balm goes on a scab or a mark (not an open wound), once every half day of the game.", "Un baume se met sur une croûte ou une marque (pas sur une plaie ouverte), une fois par demi-journée de jeu."));
 			// 0.9.41: a healer near
@@ -305,7 +315,6 @@ namespace PCS::Menu
 					Do([]() { Healer::Tend(true); });
 			}
 
-			const auto list = Scars::List();
 			UI::SeparatorText(std::format("{} ({})", T("Your wounds", "Tes blessures"), list.size()).c_str());
 			if (list.empty())
 				UI::TextDisabled("%s", T("None", "Aucune"));
@@ -344,7 +353,7 @@ namespace PCS::Menu
 					UI::TextDisabled("%s: %s", T("Bandage", "Bandage"), Why(v.bandage));
 				else if (!bandages)
 					UI::TextDisabled("%s", T("Bandage: you have none", "Bandage : tu n'en as pas"));
-				else if (UI::Button(T("Bandage", "Bander"), UI::ImVec2{ 175.0f, 0.0f }))
+				else if (UI::Button(T("Put a bandage on", "Bander"), UI::ImVec2{ 175.0f, 0.0f }))  // 0.9.60: not the object's own word, for the translations
 					Do([id = v.id]() { Care::Treat(id, false); });
 				UI::SameLine();
 				if (v.balm != Rules::No::kFine)
@@ -365,7 +374,7 @@ namespace PCS::Menu
 					UI::PushID(static_cast<int>(t.id ^ (v.id * 2654435761u)));
 					const auto& at = Rules::kPartNames[std::clamp(v.part, 0, Rules::kParts - 1)];
 					UI::Text("%s: %s, %s%s", T(at.en, at.fr), levels[(std::min)(v.level, 2u)], AgeName(v.age), v.bandaged ? T(", bandaged", ", bandée") : "");
-					if (v.bandage == Rules::No::kFine && bandages && UI::Button(T("Bandage", "Bander"), UI::ImVec2{ 175.0f, 0.0f }))
+					if (v.bandage == Rules::No::kFine && bandages && UI::Button(T("Put a bandage on", "Bander"), UI::ImVec2{ 175.0f, 0.0f }))
 						Do([who = t.id, id = v.id]() { Care::TreatFollower(who, id, false); });
 					if (v.bandage == Rules::No::kFine && bandages && v.balm == Rules::No::kFine && balms)
 						UI::SameLine();
@@ -478,11 +487,126 @@ namespace PCS::Menu
 			                         "Un bandage divise par deux ce qu'une plaie enlève ; cela passe en guérissant (rien une fois rose). 40 % au plus chacun, x la force."));
 		}
 
+		// 0.9.61 (a test in game, 28/12: Chinese, Japanese, Korean and Russian were all "?"): the menu framework draws the letters of another
+		// alphabet only once it is told to, in its own settings ([Fonts] of SKSEMenuFramework.ini). Said here in plain letters, which it always
+		// has. Which alphabet: read in the words themselves, so a translation added later is told too. Null: nothing to say. The INI's way was
+		// tried in game with Procedural Armor Destruction's test file (16/12): Cyrillic needs its line alone, Chinese its line and the (CN) font
+		const char* LettersMissing()
+		{
+			static const char*                           told = nullptr;
+			static const char*                           was = nullptr;
+			static std::chrono::steady_clock::time_point read{};
+			const char* const                            words = T("The names of the pages and of the objects follow the next time the game starts", "Les noms des pages et des objets suivront au prochain lancement du jeu");
+			const auto                                   now = std::chrono::steady_clock::now();
+			if (words == was && now - read < 2s)
+				return told;  // the file is not read at every frame
+			was = words;
+			read = now;
+			bool                   cyrillic = false, kana = false, hangul = false, han = false;
+			const std::string_view text(words);
+			for (std::size_t i = 0; i < text.size();) {
+				const auto        c = static_cast<unsigned char>(text[i]);
+				const std::size_t n = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+				std::uint32_t     u = c;
+				if (n > 1 && i + n <= text.size()) {
+					u = c & (0xFFu >> (n + 1));
+					for (std::size_t k = 1; k < n; ++k)
+						u = (u << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3Fu);
+				}
+				i += n;
+				cyrillic = cyrillic || (u >= 0x400 && u <= 0x52F);
+				kana = kana || (u >= 0x3040 && u <= 0x30FF);
+				hangul = hangul || (u >= 0xAC00 && u <= 0xD7AF) || (u >= 0x1100 && u <= 0x11FF);
+				han = han || (u >= 0x4E00 && u <= 0x9FFF);
+			}
+			const char* key = hangul ? "EnableKorean" : kana ? "EnableJapanese" : han ? "EnableChinese" : cyrillic ? "EnableCyrillic" : nullptr;
+			told = nullptr;
+			if (!key)
+				return told;
+			char on[16]{};
+			GetPrivateProfileStringA("Fonts", key, "", on, sizeof(on), ".\\Data\\SKSE\\Plugins\\SKSEMenuFramework.ini");
+			if (on[0] != 'f' && on[0] != 'F' && on[0] != '0')
+				return told;  // on, or a framework that does not say: nothing can be told
+			told = hangul ? "This panel cannot draw these letters yet. At its top: \"Options\", \"Open Settings\". Under \"Font:\", choose a Korean font (a .ttf put in SKSE\\Plugins\\Fonts), then \"Korean\" in the list just below it (\"Default / Latin\"). Or, the game closed, in SKSEMenuFramework.ini, [Fonts]: EnableKorean = true, and that font as PrimaryFont."
+			     : kana   ? "This panel cannot draw these letters yet. At its top: \"Options\", \"Open Settings\". Under \"Font:\", choose \"Futura Condensed (JA)\", then \"Japanese\" in the list just below it (\"Default / Latin\"). Or, the game closed, in SKSEMenuFramework.ini, [Fonts]: EnableJapanese = true and PrimaryFont = Futura Condensed (JA)."
+			     : han    ? "This panel cannot draw these letters yet. At its top: \"Options\", \"Open Settings\". Under \"Font:\", choose \"Futura Condensed (CN)\", then \"Chinese\" in the list just below it (\"Default / Latin\"). Or, the game closed, in SKSEMenuFramework.ini, [Fonts]: EnableChinese = true and PrimaryFont = Futura Condensed (CN)."
+			              : "This panel cannot draw these letters yet. At its top: \"Options\", \"Open Settings\". Under \"Font:\", choose \"Cyrillic\" in the list just below it (\"Default / Latin\"). Or, the game closed, in SKSEMenuFramework.ini, [Fonts]: EnableCyrillic = true.";
+			return told;
+		}
+
+		// 0.9.54: the game's, or one there is a file for: many keep the game in English and add translations. Chosen again, its file is read again
+		void Language(Settings& s)
+		{
+			static std::vector<std::string> names;
+			static bool                     open = false, changed = false;
+			const std::string               game = std::format("{} ({})", T("The game's", "Celle du jeu"), Words::GameLanguage()), now = s.language.said;
+			if (!UI::BeginCombo(T("Language", "Langue"), now.empty() ? game.c_str() : now.c_str())) {
+				open = false;
+			} else {
+				if (!std::exchange(open, true)) {
+					names = Words::Languages();
+					for (const char* ours : { "FRENCH", "ENGLISH" })
+						if (std::ranges::find(names, ours) == names.end())
+							names.insert(names.begin(), ours);
+				}
+				const std::string* pick = nullptr;
+				static const std::string none;
+				if (UI::Selectable(game.c_str(), now.empty()))
+					pick = &none;
+				for (auto& name : names)
+					if (UI::Selectable(name.c_str(), now == name))
+						pick = &name;
+				UI::EndCombo();
+				if (pick) {
+					s.language.Set(*pick);
+					Words::Choose(*pick);
+					changed = true;
+				}
+			}
+			if (const char* letters = LettersMissing())  // 0.9.61
+				UI::TextColored(UI::ImVec4{ 0.95f, 0.55f, 0.25f, 1.0f }, "%s", letters);
+			if (changed)
+				UI::TextDisabled("%s", T("The names of the pages and of the objects follow the next time the game starts", "Les noms des pages et des objets suivront au prochain lancement du jeu"));
+			UI::TextDisabled("%s", T("Another language? Open ProceduralCombatScars_TRANSLATE_ME.txt, in SKSE\\Plugins: it says how", "Une autre langue ? Ouvre ProceduralCombatScars_TRANSLATE_ME.txt, dans SKSE\\Plugins : tout y est dit"));
+		}
+
+		// 0.9.55: a set of settings in one click; the player's own are kept aside until the game is closed
+		void Profiles(Settings& s)
+		{
+			static std::optional<Settings::Profile> mine;
+			const auto now = s.Chosen();
+			const bool casual = now == Settings::Casual(), normal = now == Settings::Normal();
+			const auto choose = [](const Settings::Profile& a_what) {
+				Do([p = a_what]() {
+					Settings::Get().Choose(p);
+					Scars::SetRealTime(p.realTime);  // each wound there keeps the look it has now
+				});
+			};
+			UI::Text("%s: %s", T("Profile", "Profil"), casual ? T("Casual", "Casual") : normal ? T("Normal", "Normal") : T("your own settings", "tes propres réglages"));
+			if (!casual && !normal)
+				mine = now;
+			if (UI::Button(T("Casual", "Casual"), UI::ImVec2{ 175.0f, 0.0f }))
+				choose(Settings::Casual());
+			UI::SameLine();
+			if (UI::Button(T("Normal", "Normal"), UI::ImVec2{ 175.0f, 0.0f }))
+				choose(Settings::Normal());
+			if (mine && (casual || normal)) {
+				UI::SameLine();
+				if (UI::Button(T("Back to my own", "Revenir aux miens"), UI::ImVec2{ 175.0f, 0.0f }))
+					choose(*mine);
+			}
+			UI::TextDisabled("%s", T("Casual: small light wounds, few of them, gone in about two days of the game. No gore, no large burn, no infection, no malus on you, none for life. Normal: the mod's own values for these. Nothing else changes, and each can still be set below.",
+				"Casual : de petites plaies légères, peu nombreuses, parties en deux jours de jeu environ. Pas de gore, pas de grande brûlure, pas d'infection, pas de malus sur toi, aucune à vie. Normal : les valeurs du mod pour ces réglages. Rien d'autre ne change, et chacun se règle encore plus bas."));
+		}
+
 		void __stdcall RenderSettings()
 		{
 			Settings::KeepChanges();
 			auto& s = Settings::Get();
 			bool  again = false;
+			Language(s);
+			Profiles(s);
+			UI::Checkbox(T("The mod's messages in the corner of the screen (care, infection, healer, sprint)", "Les messages du mod au coin de l'écran (soins, infection, soigneur, sprint)"), &s.messages);  // 0.9.55
 			UI::SeparatorText(T("Blows", "Coups"));
 			UI::Checkbox(T("Blows leave scars", "Les coups laissent des cicatrices"), &s.hits);
 			UI::Text("%s", T("Other people and beasts (followers: page Who and where)", "Autres PNJ et bêtes (suivants : page Qui et où)"));
@@ -493,8 +617,12 @@ namespace PCS::Menu
 			if (UI::Button(T("Remove everyone else's", "Effacer celles des PNJ")))
 				Do([]() { Scars::ForgetOthers(); });
 			UI::SliderFloat(T("Chance", "Chance"), &s.often, 0.0f, 3.0f, "x %.2f");
+			UI::SliderFloat(T("Size of new wounds", "Taille des nouvelles plaies"), &s.size, 0.3f, 1.0f, "x %.2f");  // 0.9.55
 			UI::SliderFloat(T("Seconds between two scars, at least", "Secondes entre deux cicatrices, au moins"), &s.gap, 0.0f, 10.0f, "%.1f");
 			UI::SliderFloat(T("Second wound elsewhere (arms, back, head, legs)", "Deuxième plaie ailleurs (bras, dos, tête, jambes)"), &s.spread, 0.0f, 1.0f, "%.2f");
+			UI::Checkbox(T("The health left limits the wounds", "La vie restante limite les plaies"), &s.byHealth);  // 0.9.61
+			UI::TextDisabled("%s", T("More than 80% left after the blow: a small light wound. 40 to 80%: serious at most, no gore. Less: as usual. For everyone, spells too.",
+				"Plus de 80 % après le coup : une petite plaie légère. De 40 à 80 % : sérieuse au plus, sans gore. Moins : comme d'habitude. Pour tout le monde, sorts compris."));
 			UI::Checkbox(T("Armour protects (a hole lets the blow through)", "L'armure protège (un trou laisse passer le coup)"), &s.armour);
 			UI::SliderInt(T("Scars on me at most", "Cicatrices sur moi, au plus"), &s.most, 16, 256);
 			UI::TextDisabled("%s", T("The more there are, the longer it takes to paint the whole body again (when an armour changes it, for example).", "Plus il y en a, plus il faut de temps pour repeindre tout le corps (quand une armure le change, par exemple)."));
@@ -553,6 +681,15 @@ namespace PCS::Menu
 				UI::Checkbox(T("The others too, not only me", "Les autres aussi, pas seulement moi"), &s.kinOthers);
 			}
 			UI::Checkbox(T("Healing potions and spells close open wounds", "Les potions et sorts de soin referment les plaies ouvertes"), &s.potions);
+			if (s.potions) {  // 0.9.57
+				UI::Checkbox(T("By strength: weak stops the blood, medium leaves a scar, strong a faint one, the best none", "Selon la force : faible arrête le sang, moyen laisse une cicatrice, fort une légère, le meilleur aucune"), &s.healRanks);
+				if (s.healRanks) {
+					UI::SliderFloat(T("Medium, from (points of health)", "Moyen, à partir de (points de vie)"), &s.healCloses, 5.0f, 500.0f, "%.0f");
+					UI::SliderFloat(T("Strong, from", "Fort, à partir de"), &s.healMends, 5.0f, 500.0f, "%.0f");
+					UI::SliderFloat(T("The best, from", "Le meilleur, à partir de"), &s.healWhole, 5.0f, 1000.0f, "%.0f");
+					UI::TextDisabled("%s", T("A spell counts by its level too: a master's is always the best. Healed scars stay: balms are for those", "Le niveau d'un sort compte aussi : celui de maître est toujours le meilleur. Les cicatrices guéries restent : les baumes sont pour elles"));
+				}
+			}
 			UI::Checkbox(T("Care from the inventory", "Se soigner depuis l'inventaire"), &s.fromBag);
 			UI::Checkbox(T("Followers and people treat their own wounds (with the bandages and balms they carry)", "Suivants et PNJ soignent leurs plaies (avec les bandages et baumes qu'ils portent)"), &s.othersTreat);
 			UI::Checkbox(T("The cloth or the balm pot in the hand while treating (with the Poses add-on)", "Le tissu ou le pot de baume dans la main pendant les soins (avec l'add-on des poses)"), &s.clothInHand);
@@ -574,22 +711,38 @@ namespace PCS::Menu
 				UI::SliderFloat(T("Their prices", "Leurs prix"), &s.healerPrice, 0.0f, 5.0f, "x %.2f");
 			UI::Checkbox(T("People remark on your wounds", "Les gens remarquent tes blessures"), &s.remarks);
 			if (s.remarks) {
-				UI::SliderFloat(T("Seconds between two remarks", "Secondes entre deux remarques"), &s.remarkGap, 20.0f, 600.0f, "%.0f");
+				UI::SliderFloat(T("Seconds between two remarks, out of a fight", "Secondes entre deux remarques, hors combat"), &s.remarkGap, 20.0f, 600.0f, "%.0f");
 				UI::SliderFloat(T("Seconds before the same person speaks again", "Secondes avant que la même personne en reparle"), &s.remarkSame, 0.0f, 3600.0f, "%.0f");
+				// 0.9.59: all they say, together (a player with four followers)
+				UI::Checkbox(T("My followers speak of wounds", "Mes suivants parlent des plaies"), &s.mates);
+				if (s.mates) {
+					UI::SliderFloat(T("Seconds between two words of my followers, all together", "Secondes entre deux mots de mes suivants, tous ensemble"), &s.matesGap, 5.0f, 600.0f, "%.0f");
+					UI::Checkbox(T("A follower who is wounded says so", "Un suivant blessé le dit"), &s.remarkMate);  // 0.9.45
+				}
 				UI::Checkbox(T("In a fight: who wounds you, or a follower, says a word", "En combat : qui te blesse, ou un suivant, dit un mot"), &s.remarkFight);
 				if (s.remarkFight)
 					UI::SliderFloat(T("Seconds between two in a fight", "Secondes entre deux en combat"), &s.remarkFightGap, 3.0f, 120.0f, "%.0f");
 				UI::Checkbox(T("An enemy you wound reacts: cries out, swears, begs", "Un ennemi que tu blesses réagit : il crie, jure, supplie"), &s.remarkHurt);  // 0.9.44
 				if (s.remarkHurt)
 					UI::SliderFloat(T("Seconds between two of theirs", "Secondes entre deux réactions"), &s.remarkHurtGap, 3.0f, 120.0f, "%.0f");
-				UI::Checkbox(T("A follower who is wounded says so", "Un suivant blessé le dit"), &s.remarkMate);  // 0.9.45
-				if (s.remarkMate)
-					UI::SliderFloat(T("Seconds between two of a follower's", "Secondes entre deux d'un suivant"), &s.remarkMateGap, 3.0f, 120.0f, "%.0f");
 				UI::SliderFloat(T("Chance that someone near speaks", "Chance qu'une personne proche parle"), &s.remarkChance, 0.0f, 1.0f, "%.2f");
 				UI::SliderFloat(T("Chance when you come up to someone and look at them", "Chance quand tu t'approches de quelqu'un et le regardes"), &s.remarkGreet, 0.0f, 1.0f, "%.2f");
 				UI::SliderFloat(T("Chance a remark names one wound", "Chance qu'une remarque nomme une plaie"), &s.remarkAbout, 0.0f, 1.0f, "%.2f");
 				UI::Checkbox(T("Some mock you, rivals are glad of it", "Certains se moquent de toi, tes rivaux s'en réjouissent"), &s.mockery);
-				UI::Checkbox(T("Show the words too, even when spoken", "Afficher aussi le texte, même quand c'est dit à voix haute"), &s.remarkText);
+				// 0.9.55: voices and words
+				UI::Text("%s", T("How they say it", "Comment ils le disent"));
+				const char* how[]{ T("Voice only: nothing in the corner of the screen", "Voix seulement : rien au coin de l'écran"), T("Voice, or text when there is no voice", "Voix, ou texte quand il n'y a pas de voix"), T("Voice and text", "Voix et texte") };
+				const int   said = s.remarkVoiceOnly ? 0 : s.remarkText ? 2 : 1;
+				for (int i = 0; i < 3; ++i)
+					if (UI::RadioButton(how[i], said == i)) {
+						s.remarkVoiceOnly = i == 0;
+						s.remarkText = i == 2;
+					}
+				if (const int voiced = Remarks::Voiced(); voiced == 0)
+					UI::TextDisabled("%s", s.remarkVoiceOnly ? T("The Voices add-on is not installed: nobody will speak", "L'add-on des voix n'est pas installé : personne ne parlera") :
+															   T("The Voices add-on is not installed: text only", "L'add-on des voix n'est pas installé : texte seulement"));
+				else if (voiced > 0 && voiced < Remarks::Lines())
+					UI::TextDisabled("%s", With(T("Your Voices add-on is an older one: {} lines of {} have a voice", "Ton add-on des voix est ancien : {} répliques sur {} ont une voix"), { voiced, Remarks::Lines() }).c_str());
 				if (UI::Button(T("Test: the nearest person speaks now", "Essai : la personne la plus proche parle"), UI::ImVec2{ 340.0f, 0.0f }))
 					Do([]() { Remarks::Now(); });
 			}
@@ -613,6 +766,7 @@ namespace PCS::Menu
 			}
 			UI::SeparatorText(T("Look", "Aspect"));
 			again = UI::SliderFloat(T("Relief", "Relief"), &s.relief, 0.0f, 3.0f, "%.2f") || again;
+			again = UI::SliderFloat(T("Bandages: from white to raw linen", "Bandages : du blanc au lin brut"), &s.linen, 0.0f, 1.0f, "%.2f") || again;
 			const char* fine[]{ T("Coarse", "Grossier"), T("Fine", "Fin"), T("Finest (much video memory)", "Très fin (beaucoup de mémoire vidéo)") };
 			UI::Text("%s", T("Detail", "Finesse"));
 			for (int i = 0; i < 3; ++i) {
@@ -622,7 +776,7 @@ namespace PCS::Menu
 					again = true;
 				}
 			}
-			again = UI::Checkbox(T("Cut through tattoos (RaceMenu overlays)", "Couper les tatouages (calques RaceMenu)"), &s.overlays) || again;
+			again = UI::Checkbox(T("Cut through tattoos (RaceMenu, DCMF)", "Couper les tatouages (RaceMenu, DCMF)"), &s.overlays) || again;
 			again = UI::Checkbox(T("First person's arms too", "Aussi sur les bras en première personne"), &s.firstPerson) || again;
 			UI::Checkbox(T("Detailed log", "Journal détaillé"), &s.debugLog);
 			if (again)
@@ -638,13 +792,14 @@ namespace PCS::Menu
 			logger::info("menu: SKSE Menu Framework not installed - keys and INI only");
 			return;
 		}
+		const auto page = [](std::string a_name) { std::ranges::replace(a_name, '/', '-'); return a_name; };  // a / would make a sub-menu
 		SKSEMenuFramework::SetSection("Procedural Combat Scars");
-		SKSEMenuFramework::AddSectionItem(T("Scars", "Cicatrices"), RenderScars);
-		SKSEMenuFramework::AddSectionItem(T("Care", "Soins"), RenderCare);
-		SKSEMenuFramework::AddSectionItem(T("Who and where", "Qui et où"), RenderWho);
-		SKSEMenuFramework::AddSectionItem(T("Maluses", "Malus"), RenderMalus);
-		SKSEMenuFramework::AddSectionItem(T("Last blows", "Derniers coups"), RenderBlows);
-		SKSEMenuFramework::AddSectionItem(T("Settings", "Réglages"), RenderSettings);
+		SKSEMenuFramework::AddSectionItem(page(T("Scars", "Cicatrices")).c_str(), RenderScars);
+		SKSEMenuFramework::AddSectionItem(page(T("Care", "Soins")).c_str(), RenderCare);
+		SKSEMenuFramework::AddSectionItem(page(T("Who and where", "Qui et où")).c_str(), RenderWho);
+		SKSEMenuFramework::AddSectionItem(page(T("Maluses", "Malus")).c_str(), RenderMalus);
+		SKSEMenuFramework::AddSectionItem(page(T("Last blows", "Derniers coups")).c_str(), RenderBlows);
+		SKSEMenuFramework::AddSectionItem(page(T("Settings", "Réglages")).c_str(), RenderSettings);
 		logger::info("menu: added to SKSE Menu Framework");
 	}
 }

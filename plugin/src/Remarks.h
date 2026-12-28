@@ -4,7 +4,7 @@
 //
 // No dialogue: a person near, who sees the player and is not busy, says a word about what shows, as what they are (a guard, an innkeeper, a
 // follower, a spouse, a rival, a stranger who mocks or worries), and sometimes another answers. Which: RemarkPick.h; the words:
-// plugin\voices\lines.tsv. In text (the HUD's corner), or voiced by the optional Voices add-on.
+// plugin\voices\lines.tsv. In text (the HUD's corner), or voiced by the optional Voices add-on; 0.9.55: or voiced only.
 #pragma once
 
 #include "Skin.h"
@@ -21,4 +21,6 @@ namespace PCS::Remarks
 	void GaveUp(RE::Actor* a_who, bool a_runs);       // 0.9.45: an enemy yields, or runs: they say so. Main thread
 	void Now();                                       // the menu's: the nearest person speaks, without waiting. Main thread
 	void Forget();                                    // a new game, a load
+	int  Voiced();                                    // 0.9.55: how many lines the Voices add-on says; -1: not looked at yet. Any thread
+	int  Lines();                                     // how many there are
 }
