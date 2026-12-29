@@ -8,6 +8,8 @@ if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force "$stage\SKSE\Plugins", "$stage\Shaders\PCS" | Out-Null
 Copy-Item "$root\build\windows\x64\release\ProceduralCombatScars.dll", "$root\data\SKSE\Plugins\ProceduralCombatScars.ini", "$root\data\SKSE\Plugins\ProceduralCombatScars_Care.ini", "$root\data\SKSE\Plugins\ProceduralCombatScars_TRANSLATE_ME.txt" "$stage\SKSE\Plugins\"
 Copy-Item "$root\shaders\PCS\Scars.hlsli", "$root\shaders\PCS\Bake_vs.cso", "$root\shaders\PCS\Bake_ps.cso", "$root\shaders\PCS\Bake_aside.cso", "$root\shaders\PCS\Bake_slope.cso" "$stage\Shaders\PCS\"
+New-Item -ItemType Directory -Force "$stage\Shaders\ShaderBridge\Packs" | Out-Null
+Copy-Item "$root\data\Shaders\ShaderBridge\Packs\ProceduralCombatScars.json" "$stage\Shaders\ShaderBridge\Packs\"  # 0.9.62: keeps t29 ours when the mod Shader Bridge hands out the slots
 # 16/12 (0.9.22): no source in the zip: it is on the git repository (SOURCE.txt says where)
 Copy-Item "$root\data\ProceduralCombatScars_DISTR.ini" "$stage\"
 Copy-Item -Recurse "$root\data\meshes", "$root\data\textures" "$stage\"  # 0.9.37: our roll of bandage (models\make_roll.py)

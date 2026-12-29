@@ -1,0 +1,6 @@
+{
+ "id": "ProceduralCombatScars",
+ "version": "1",
+ "resources": [ { "name": "PCSScars", "kind": "srv", "stage": "ps", "preferred": 29, "macro": "PCS_SCARS_REG", "file": "Lighting" } ],
+ "inserts": [ { "point": "Lighting.Global", "text": "// Procedural Combat Scars reads its wounds in PCS_SCARS_REG (t29): its own plugin puts its code in\n" } ]
+}
