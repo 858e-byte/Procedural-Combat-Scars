@@ -398,6 +398,13 @@ namespace PCS::Menu
 											   T("Changes are saved by themselves", "Les changements s'enregistrent tout seuls"));
 		}
 
+		void GoreNote(const Settings& s)  // 0.9.62
+		{
+			if (s.GoreHeld())
+				UI::TextColored(UI::ImVec4{ 0.95f, 0.55f, 0.25f, 1.0f }, "%s", T("Ticked on the page Settings: \"The health left limits the wounds\". No gore while more than 40% of the health is left.",
+					"Coché dans Réglages : « La vie restante limite les plaies ». Pas de gore tant qu'il reste plus de 40 % de la vie."));
+		}
+
 		void __stdcall RenderWho()
 		{
 			Settings::KeepChanges();
@@ -407,6 +414,8 @@ namespace PCS::Menu
 			const char* much[]{ T("No gore", "Pas de gore"), T("Moderate gore", "Gore modéré"), T("Strong gore", "Gore fort"), T("Extreme gore", "Gore extrême") };
 			const char* worst[]{ T("Light at most", "Légères au plus"), T("Serious at most", "Sérieuses au plus"), T("Up to lasting scars", "Jusqu'aux cicatrices à vie") };
 			UI::TextDisabled("%s", T("Untick what you do not want to see. The test buttons of the Scars page always work.", "Décoche ce que tu ne veux pas voir. Les boutons d'essai de la page Cicatrices marchent toujours."));
+			GoreNote(s);
+			UI::Checkbox(T("Blows and spells of my own side leave marks too (me, my followers, what we summon)", "Les coups et les sorts de mon propre camp marquent aussi (moi, mes suivants, nos invocations)"), &s.friendly);  // 0.9.62
 			UI::Checkbox(T("Veterans: some bandits, guards, soldiers, Forsworn already bear old scars", "Vétérans : certains bandits, gardes, soldats, Parjures portent déjà de vieilles cicatrices"), &s.veterans);  // 0.9.41
 			if (s.veterans)
 				UI::SliderFloat(T("How many of them", "Combien d'entre eux"), &s.veteranShare, 0.0f, 1.0f, "%.2f");
@@ -489,44 +498,44 @@ namespace PCS::Menu
 
 		// 0.9.61 (a test in game, 28/12: Chinese, Japanese, Korean and Russian were all "?"): the menu framework draws the letters of another
 		// alphabet only once it is told to, in its own settings ([Fonts] of SKSEMenuFramework.ini). Said here in plain letters, which it always
-		// has. Which alphabet: read in the words themselves, so a translation added later is told too. Null: nothing to say. The INI's way was
+		// has. Which alphabet: read in the letters themselves, so a translation added later is told too. Null: nothing to say. The INI's way was
 		// tried in game with Procedural Armor Destruction's test file (16/12): Cyrillic needs its line alone, Chinese its line and the (CN) font
+		// 0.9.62 (28/12: simplified Chinese was still full of "?" with all that done): the font drawn with is asked for each letter. The game's
+		// own Chinese font has the traditional ones: 168 of the 824 simplified ones are not in it, in 402 texts of 596
 		const char* LettersMissing()
 		{
 			static const char*                           told = nullptr;
-			static const char*                           was = nullptr;
+			static const void*                           was = nullptr;
 			static std::chrono::steady_clock::time_point read{};
-			const char* const                            words = T("The names of the pages and of the objects follow the next time the game starts", "Les noms des pages et des objets suivront au prochain lancement du jeu");
+			const auto&                                  letters = Words::Letters();
 			const auto                                   now = std::chrono::steady_clock::now();
-			if (words == was && now - read < 2s)
-				return told;  // the file is not read at every frame
-			was = words;
+			if (&letters == was && now - read < 2s)
+				return told;  // neither the file nor the font is asked at every frame
+			was = &letters;
 			read = now;
-			bool                   cyrillic = false, kana = false, hangul = false, han = false;
-			const std::string_view text(words);
-			for (std::size_t i = 0; i < text.size();) {
-				const auto        c = static_cast<unsigned char>(text[i]);
-				const std::size_t n = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
-				std::uint32_t     u = c;
-				if (n > 1 && i + n <= text.size()) {
-					u = c & (0xFFu >> (n + 1));
-					for (std::size_t k = 1; k < n; ++k)
-						u = (u << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3Fu);
-				}
-				i += n;
+			told = nullptr;
+			using Find = const ImGuiMCP::ImFontGlyph* (*)(ImGuiMCP::ImFont*, ImGuiMCP::ImWchar);
+			static const auto find = GetMenuFrameworkFunction<Find>("ImFont_FindGlyphNoFallback");
+			if (auto* font = find ? ImGuiMCP::GetFont() : nullptr; font && std::ranges::all_of(letters, [&](std::uint16_t u) { return find(font, u) != nullptr; }))
+				return told;
+			bool cyrillic = false, kana = false, hangul = false, han = false;
+			for (const std::uint32_t u : letters) {
 				cyrillic = cyrillic || (u >= 0x400 && u <= 0x52F);
 				kana = kana || (u >= 0x3040 && u <= 0x30FF);
 				hangul = hangul || (u >= 0xAC00 && u <= 0xD7AF) || (u >= 0x1100 && u <= 0x11FF);
 				han = han || (u >= 0x4E00 && u <= 0x9FFF);
 			}
 			const char* key = hangul ? "EnableKorean" : kana ? "EnableJapanese" : han ? "EnableChinese" : cyrillic ? "EnableCyrillic" : nullptr;
-			told = nullptr;
 			if (!key)
 				return told;
 			char on[16]{};
 			GetPrivateProfileStringA("Fonts", key, "", on, sizeof(on), ".\\Data\\SKSE\\Plugins\\SKSEMenuFramework.ini");
-			if (on[0] != 'f' && on[0] != 'F' && on[0] != '0')
-				return told;  // on, or a framework that does not say: nothing can be told
+			if (on[0] != 'f' && on[0] != 'F' && on[0] != '0') {  // on, or a framework that does not say
+				if (find)
+					told = han && !kana && !hangul ? "This font lacks some letters of this language: they show as \"?\" or as a gap. The game's own Chinese font, \"Futura Condensed (CN)\", has the traditional letters only. For the simplified ones: put a font that has them (a .ttf) in SKSE\\Plugins\\Fonts, then, at the top of this panel, \"Options\", \"Open Settings\", and choose it under \"Font:\"."
+					                               : "This font lacks some letters of this language: they show as \"?\" or as a gap. At the top of this panel: \"Options\", \"Open Settings\". Under \"Font:\", choose one that has them: \"Futura Condensed (JA)\" for Japanese, or a .ttf put in SKSE\\Plugins\\Fonts, which is offered there.";
+				return told;
+			}
 			told = hangul ? "This panel cannot draw these letters yet. At its top: \"Options\", \"Open Settings\". Under \"Font:\", choose a Korean font (a .ttf put in SKSE\\Plugins\\Fonts), then \"Korean\" in the list just below it (\"Default / Latin\"). Or, the game closed, in SKSEMenuFramework.ini, [Fonts]: EnableKorean = true, and that font as PrimaryFont."
 			     : kana   ? "This panel cannot draw these letters yet. At its top: \"Options\", \"Open Settings\". Under \"Font:\", choose \"Futura Condensed (JA)\", then \"Japanese\" in the list just below it (\"Default / Latin\"). Or, the game closed, in SKSEMenuFramework.ini, [Fonts]: EnableJapanese = true and PrimaryFont = Futura Condensed (JA)."
 			     : han    ? "This panel cannot draw these letters yet. At its top: \"Options\", \"Open Settings\". Under \"Font:\", choose \"Futura Condensed (CN)\", then \"Chinese\" in the list just below it (\"Default / Latin\"). Or, the game closed, in SKSEMenuFramework.ini, [Fonts]: EnableChinese = true and PrimaryFont = Futura Condensed (CN)."
@@ -535,6 +544,34 @@ namespace PCS::Menu
 		}
 
 		// 0.9.54: the game's, or one there is a file for: many keep the game in English and add translations. Chosen again, its file is read again
+		// 0.9.62: the names of the pages and of our objects follow at once
+		struct Page
+		{
+			const char *en, *fr;
+			SKSEMenuFramework::Model::RenderFunction draw;
+			std::string                              name;  // as the menu framework has it now
+		};
+		std::array<Page, 6>& Pages();
+		constexpr char       kSection[] = "Procedural Combat Scars";
+		std::string          PageName(const Page& p)
+		{
+			std::string s = T(p.en, p.fr);
+			std::ranges::replace(s, '/', '-');  // a / would make a sub-menu
+			return s;
+		}
+		bool NamePages()  // false: a menu framework that cannot: at the next start of the game
+		{
+			bool all = true;
+			for (auto& p : Pages())
+				if (auto name = PageName(p); name != p.name) {
+					if (SKSEMenuFramework::RenameSection(std::string(kSection) + "/" + p.name, name))  // it does it after this frame
+						p.name = std::move(name);
+					else
+						all = false;
+				}
+			return all;
+		}
+
 		void Language(Settings& s)
 		{
 			static std::vector<std::string> names;
@@ -560,13 +597,14 @@ namespace PCS::Menu
 				if (pick) {
 					s.language.Set(*pick);
 					Words::Choose(*pick);
-					changed = true;
+					changed = !NamePages();
+					Do([]() { Care::Translate(); });
 				}
 			}
 			if (const char* letters = LettersMissing())  // 0.9.61
 				UI::TextColored(UI::ImVec4{ 0.95f, 0.55f, 0.25f, 1.0f }, "%s", letters);
 			if (changed)
-				UI::TextDisabled("%s", T("The names of the pages and of the objects follow the next time the game starts", "Les noms des pages et des objets suivront au prochain lancement du jeu"));
+				UI::TextDisabled("%s", T("The names of the pages follow the next time the game starts", "Les noms des pages suivront au prochain lancement du jeu"));
 			UI::TextDisabled("%s", T("Another language? Open ProceduralCombatScars_TRANSLATE_ME.txt, in SKSE\\Plugins: it says how", "Une autre langue ? Ouvre ProceduralCombatScars_TRANSLATE_ME.txt, dans SKSE\\Plugins : tout y est dit"));
 		}
 
@@ -575,28 +613,37 @@ namespace PCS::Menu
 		{
 			static std::optional<Settings::Profile> mine;
 			const auto now = s.Chosen();
-			const bool casual = now == Settings::Casual(), normal = now == Settings::Normal();
+			const bool casual = now == Settings::Casual(), normal = now == Settings::Normal(), hard = now == Settings::Hard(), extreme = now == Settings::Extreme(), own = !casual && !normal && !hard && !extreme;
 			const auto choose = [](const Settings::Profile& a_what) {
 				Do([p = a_what]() {
 					Settings::Get().Choose(p);
 					Scars::SetRealTime(p.realTime);  // each wound there keeps the look it has now
 				});
 			};
-			UI::Text("%s: %s", T("Profile", "Profil"), casual ? T("Casual", "Casual") : normal ? T("Normal", "Normal") : T("your own settings", "tes propres réglages"));
-			if (!casual && !normal)
+			UI::Text("%s: %s", T("Profile", "Profil"), casual ? T("Casual", "Casual") : normal ? T("Normal", "Normal") : hard ? T("Hard", "Hard") : extreme ? T("Extreme", "Extreme") : T("your own settings", "tes propres réglages"));
+			if (own)
 				mine = now;
 			if (UI::Button(T("Casual", "Casual"), UI::ImVec2{ 175.0f, 0.0f }))
 				choose(Settings::Casual());
 			UI::SameLine();
 			if (UI::Button(T("Normal", "Normal"), UI::ImVec2{ 175.0f, 0.0f }))
 				choose(Settings::Normal());
-			if (mine && (casual || normal)) {
+			UI::SameLine();
+			if (UI::Button(T("Hard", "Hard"), UI::ImVec2{ 175.0f, 0.0f }))  // 0.9.62
+				choose(Settings::Hard());
+			UI::SameLine();
+			if (UI::Button(T("Extreme", "Extreme"), UI::ImVec2{ 175.0f, 0.0f }))
+				choose(Settings::Extreme());
+			if (mine && !own) {
 				UI::SameLine();
 				if (UI::Button(T("Back to my own", "Revenir aux miens"), UI::ImVec2{ 175.0f, 0.0f }))
 					choose(*mine);
 			}
 			UI::TextDisabled("%s", T("Casual: small light wounds, few of them, gone in about two days of the game. No gore, no large burn, no infection, no malus on you, none for life. Normal: the mod's own values for these. Nothing else changes, and each can still be set below.",
 				"Casual : de petites plaies légères, peu nombreuses, parties en deux jours de jeu environ. Pas de gore, pas de grande brûlure, pas d'infection, pas de malus sur toi, aucune à vie. Normal : les valeurs du mod pour ces réglages. Rien d'autre ne change, et chacun se règle encore plus bas."));
+			UI::TextDisabled("%s", T("Hard: more wounds, strong gore, a little slower to heal; infections and maluses on you, no sprint on a badly hurt leg. Extreme: still more, extreme gore, half as fast to heal, stronger maluses and infections, and every serious wound leaves a scar for life.",
+				"Hard : plus de plaies, gore fort, guérison un peu plus lente ; infections et malus sur toi, pas de sprint avec une jambe bien blessée. Extreme : encore plus de plaies, gore extrême, guérison deux fois plus lente, malus et infections plus forts, et chaque plaie sérieuse laisse une cicatrice à vie."));
+			GoreNote(s);
 		}
 
 		void __stdcall RenderSettings()
@@ -784,6 +831,13 @@ namespace PCS::Menu
 			SaveRow();
 			UI::TextDisabled("%s", T("No key is used by default. The INI can give some: [Care] iCareKey, and [Test]", "Aucune touche par défaut. L'INI peut en donner : [Care] iCareKey, et [Test]"));
 		}
+
+		std::array<Page, 6>& Pages()
+		{
+			static std::array<Page, 6> all{ { { "Scars", "Cicatrices", RenderScars, "" }, { "Care", "Soins", RenderCare, "" }, { "Who and where", "Qui et où", RenderWho, "" },
+				{ "Maluses", "Malus", RenderMalus, "" }, { "Last blows", "Derniers coups", RenderBlows, "" }, { "Settings", "Réglages", RenderSettings, "" } } };
+			return all;
+		}
 	}
 
 	void Register()
@@ -792,14 +846,11 @@ namespace PCS::Menu
 			logger::info("menu: SKSE Menu Framework not installed - keys and INI only");
 			return;
 		}
-		const auto page = [](std::string a_name) { std::ranges::replace(a_name, '/', '-'); return a_name; };  // a / would make a sub-menu
-		SKSEMenuFramework::SetSection("Procedural Combat Scars");
-		SKSEMenuFramework::AddSectionItem(page(T("Scars", "Cicatrices")).c_str(), RenderScars);
-		SKSEMenuFramework::AddSectionItem(page(T("Care", "Soins")).c_str(), RenderCare);
-		SKSEMenuFramework::AddSectionItem(page(T("Who and where", "Qui et où")).c_str(), RenderWho);
-		SKSEMenuFramework::AddSectionItem(page(T("Maluses", "Malus")).c_str(), RenderMalus);
-		SKSEMenuFramework::AddSectionItem(page(T("Last blows", "Derniers coups")).c_str(), RenderBlows);
-		SKSEMenuFramework::AddSectionItem(page(T("Settings", "Réglages")).c_str(), RenderSettings);
+		SKSEMenuFramework::SetSection(kSection);
+		for (auto& p : Pages()) {
+			p.name = PageName(p);
+			SKSEMenuFramework::AddSectionItem(p.name, p.draw);
+		}
 		logger::info("menu: added to SKSE Menu Framework");
 	}
 }

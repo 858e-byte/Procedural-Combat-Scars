@@ -223,9 +223,11 @@ namespace PCS::Care
 			Tell(std::format("{} ({})", a_done == 2 ? T("The mark is gone", "La marque a disparu") : a_balm ? T("The mark fades a little", "La marque s'atténue") : T("Wound bandaged", "Plaie bandée"), a_with));
 		}
 
-		// 0.9.34: our own objects, in the language of the words (an ESL has one). In English, or with no translation, they are left as the plugin says
-		void Translate()
+		// 0.9.34: our own objects, in the language of the words (an ESL has one). In English, or with no translation, they are as the plugin says
+		// 0.9.62: again when another language is chosen in the menu: what the plugin said is kept, to come back to it
+		void NameObjects()
 		{
+			static std::map<RE::FormID, std::string> said;
 			auto* data = RE::TESDataHandler::GetSingleton();
 			if (!data || !data->LookupModByName(kOwnPlugin))
 				return;
@@ -247,13 +249,21 @@ namespace PCS::Care
 				{ 0x810, "Brown Honey Bandage", "Bandage brun au miel" }
 			};
 			for (auto& [id, en, fr] : texts) {
+				auto*       form = data->LookupForm(id, kOwnPlugin);
+				auto*       effect = form ? form->As<RE::EffectSetting>() : nullptr;
+				auto*       name = form && !effect ? form->As<RE::TESFullName>() : nullptr;
+				const char* now = effect ? effect->magicItemDescription.c_str() : name ? name->fullName.c_str() : nullptr;
+				if (!now)
+					continue;
+				const auto& first = said.try_emplace(id, now).first->second;
 				const char* text = T(en, fr);
 				if (text == en)
+					text = first.c_str();
+				if (std::string_view(text) == now)
 					continue;
-				auto* form = data->LookupForm(id, kOwnPlugin);
-				if (auto* effect = form ? form->As<RE::EffectSetting>() : nullptr)
+				if (effect)
 					effect->magicItemDescription = text;
-				else if (auto* name = form ? form->As<RE::TESFullName>() : nullptr)
+				else
 					name->fullName = text;
 			}
 		}
@@ -1042,6 +1052,8 @@ namespace PCS::Care
 		logger::info("care: the player treats {:08X}'s scar {} with {}", a_who, a_mark, with->form->GetName());
 		Count();
 	}
+
+	void Translate() { NameObjects(); }
 
 	void Connect()
 	{

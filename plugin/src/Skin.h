@@ -44,9 +44,42 @@ namespace PCS::Skin
 		std::vector<std::array<std::uint16_t, 3>> tris;
 		std::vector<float>                        uv;  // two a vertex: where it is on the skin's texture (empty: not known)
 		V3                                        lift;  // 0.9.39: added to `pos` by Lift (below); its bones know the vertices without it
+		// 0.9.62: a box around every so many triangles (Boxed below): a search passes over all those too far away at once
+		struct Box
+		{
+			V3 lo, hi;
+		};
+		std::vector<Box> boxes;
+		const V3*        boxed = nullptr;  // the vertices they were made of: a copy that is then posed has others, and no boxes
 		// the same skin, however shaped: its count of vertices and of triangles
 		std::uint64_t Kind() const { return (static_cast<std::uint64_t>(pos.size()) << 32) | tris.size(); }
 	};
+
+	// 0.9.62 (log of 28/12: 65 to 143 ms in one frame, 128 wounds placed again on a body that an armour's hole had changed, each asking
+	// all its triangles two times over): in the files, triangles that follow one another are near one another. The answers are the same to the bit
+	inline constexpr std::size_t kBlock = 32;
+	inline void                  MakeBoxes(Mesh& io)
+	{
+		io.boxes.clear();
+		io.boxed = io.pos.data();
+		for (std::size_t i = 0; i < io.tris.size(); ++i) {
+			if (i % kBlock == 0)
+				io.boxes.push_back({ io.pos[io.tris[i][0]], io.pos[io.tris[i][0]] });
+			auto& b = io.boxes.back();
+			for (const auto v : io.tris[i]) {
+				const V3& p = io.pos[v];
+				b.lo = { (std::min)(b.lo.x, p.x), (std::min)(b.lo.y, p.y), (std::min)(b.lo.z, p.z) };
+				b.hi = { (std::max)(b.hi.x, p.x), (std::max)(b.hi.y, p.y), (std::max)(b.hi.z, p.z) };
+			}
+		}
+	}
+	inline bool Boxed(const Mesh& m) { return m.boxed && m.boxed == m.pos.data() && m.boxes.size() == (m.tris.size() + kBlock - 1) / kBlock; }
+	// nothing in that box is within a_r of a_p (a hair more: the middle of a triangle is rounded)
+	inline bool Far(const Mesh::Box& b, const V3& a_p, float a_r)
+	{
+		a_r += 0.01f;
+		return b.lo.x - a_p.x > a_r || a_p.x - b.hi.x > a_r || b.lo.y - a_p.y > a_r || a_p.y - b.hi.y > a_r || b.lo.z - a_p.z > a_r || a_p.z - b.hi.z > a_r;
+	}
 
 	// 0.9.39 (found in the ENB edition): the game's own bodies, hands, feet and armours tell their vertices from the neck (feet at z -120,
 	// neck at 0), where 3BA, HIMBO and UBE tell them from the ground (feet at 0, neck at 120). Everything here (the parts of the body, the
@@ -178,8 +211,12 @@ namespace PCS::Skin
 	{
 		Found f;
 		f.dist = a_max;
-		const bool ask = Dot(a_face, a_face) > 0.01f;
+		const bool ask = Dot(a_face, a_face) > 0.01f, boxed = Boxed(m);
 		for (std::size_t i = 0; i < m.tris.size(); ++i) {
+			if (boxed && i % kBlock == 0 && Far(m.boxes[i / kBlock], a_p, f.dist)) {
+				i += kBlock - 1;
+				continue;
+			}
 			const auto& t = m.tris[i];
 			const V3 &  a = m.pos[t[0]], &b = m.pos[t[1]], &c = m.pos[t[2]];
 			if ((std::min)({ a.x, b.x, c.x }) - a_p.x > f.dist || a_p.x - (std::max)({ a.x, b.x, c.x }) > f.dist ||
@@ -225,8 +262,14 @@ namespace PCS::Skin
 	// the way the skin faces around a place: the mean over a_r units, so that a small bump does not tilt a long cut
 	inline V3 Facing(const Mesh& m, const V3& a_at, const V3& a_near, float a_r)
 	{
-		V3 sum;
-		for (const auto& t : m.tris) {
+		V3         sum;
+		const bool boxed = Boxed(m);
+		for (std::size_t i = 0; i < m.tris.size(); ++i) {
+			if (boxed && i % kBlock == 0 && Far(m.boxes[i / kBlock], a_at, a_r)) {
+				i += kBlock - 1;
+				continue;
+			}
+			const auto& t = m.tris[i];
 			const V3 c = (m.pos[t[0]] + m.pos[t[1]] + m.pos[t[2]]) * (1.0f / 3.0f) - a_at;
 			if (std::fabs(c.x) > a_r || std::fabs(c.y) > a_r || std::fabs(c.z) > a_r || Dot(c, c) > a_r * a_r)
 				continue;

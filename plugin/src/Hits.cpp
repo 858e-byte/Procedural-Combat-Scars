@@ -248,6 +248,13 @@ namespace PCS::Hits
 			if (!player || !player->Is3DLoaded() || (player->IsDead() && !other) || (other && !Scars::Known(a_t.victim)))
 				return;
 			auto* attacker = RE::TESForm::LookupByID<RE::Actor>(a_t.attacker);
+			if (!Settings::Get().friendly && Cause::Friends(player, attacker)) {  // 0.9.62
+				if (other)
+					HealthLost(a_t.victim, player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kHealth));  // not told with the next blow, an enemy's
+				if (Settings::Get().debugLog)
+					logger::info("blow ({}) by {} on {}: a friend's, no mark", a_t.source, attacker->GetDisplayFullName(), player->GetDisplayFullName());
+				return;
+			}
 			auto* weapon = RE::TESForm::LookupByID<RE::TESObjectWEAP>(a_t.weapon);
 			float     grow = 1.0f;
 			int       touch = Magic::kNone;
@@ -476,8 +483,8 @@ namespace PCS::Hits
 				const auto source = Cause::Of(effect, player, caster);
 				if (source.effect && !source.acts)
 					return Spared(effect, player, "that spell's own conditions do not hold for them");
-				if ((source.aura || a_family == Magic::kSun) && Cause::Friends(player, caster))
-					return Spared(effect, player, "a friend's aura or holy light");
+				if ((source.aura || a_family == Magic::kSun || !Settings::Get().friendly) && Cause::Friends(player, caster))
+					return Spared(effect, player, source.aura || a_family == Magic::kSun ? "a friend's aura or holy light" : "a friend's");
 				Scars::Spell s;
 				s.cast.family = a_family;
 				s.by = a_by;

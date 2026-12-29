@@ -42,6 +42,7 @@ namespace PCS
 		bool  onlyStrong = false;  // 0.9.47: the player is wounded only by a boss, a dragon, or someone of that many levels more
 		int   strongerBy = 10;
 		bool  byHealth = false;    // 0.9.61: the health left after a blow limits its wound (Rules::LimitAt), for everyone, spells too
+		bool  friendly = true;     // 0.9.62: the player's side marks its own too (Cause::Friends); false: none from a friend's blow or spell
 		int   others = 1;          // scars on people: 0 no, 1 those the player strikes and followers, 2 everyone near
 		bool  creatures = true;      // 0.9.10: on animals and monsters too (as people, by iOthers): not on spirits, atronachs, machines
 		float spread = 0.7f;       // how often a blow leaves a second wound elsewhere: arms, back, head, legs
@@ -159,6 +160,7 @@ namespace PCS
 			f("Blows", "bOnlyStrong", onlyStrong);
 			f("Blows", "iStrongerBy", strongerBy);
 			f("Blows", "bByHealth", byHealth);
+			f("Blows", "bFriendlyFire", friendly);
 			f("Blows", "bCreatures", creatures);
 			f("Blows", "fElsewhere", spread);
 			f("Blows", "bArmourProtects", armour);
@@ -353,11 +355,12 @@ namespace PCS
 			bool  realTime, gaping, zones, malus, noSprint, infects;
 			int   permanent;
 			std::array<int, kGroups> gores, faces, worsts;
+			float malusStrength, infectStrength;  // 0.9.62
 			bool  operator==(const Profile&) const = default;
 		};
 		Profile Chosen() const
 		{
-			Profile p{ size, often, gap, spread, healing, realTime, gaping, zones, malus, noSprint, infects, permanent, {}, {}, {} };
+			Profile p{ size, often, gap, spread, healing, realTime, gaping, zones, malus, noSprint, infects, permanent, {}, {}, {}, malusStrength, infectStrength };
 			for (int g = 0; g < kGroups; ++g) {
 				p.gores[g] = groups[g].gore;
 				p.faces[g] = groups[g].goreFace;
@@ -379,6 +382,8 @@ namespace PCS
 			noSprint = p.noSprint;
 			infects = p.infects;
 			permanent = p.permanent;
+			malusStrength = p.malusStrength;
+			infectStrength = p.infectStrength;
 			for (int g = 0; g < kGroups; ++g) {
 				groups[g].gore = p.gores[g];
 				groups[g].goreFace = p.faces[g];
@@ -412,6 +417,38 @@ namespace PCS
 			}();
 			return p;
 		}
+		static const Profile& Hard()  // 0.9.62: more of them, strong gore, slower to heal, and they matter: maluses, no sprint, infections
+		{
+			static const Profile p = [] {
+				Profile c = Normal();
+				c.often = 1.5f;
+				c.spread = 0.85f;
+				c.healing = 0.75f;
+				c.malus = c.noSprint = c.infects = true;
+				c.gores.fill(2);
+				c.faces.fill(1);
+				return c;
+			}();
+			return p;
+		}
+		static const Profile& Extreme()  // 0.9.62: all of that further, extreme gore, and every serious one stays for life
+		{
+			static const Profile p = [] {
+				Profile c = Hard();
+				c.often = 2.5f;
+				c.gap = 0.2f;
+				c.spread = 1.0f;
+				c.healing = 0.5f;
+				c.permanent = 2;
+				c.gores.fill(3);
+				c.malusStrength = 1.5f;
+				c.infectStrength = 2.0f;
+				return c;
+			}();
+			return p;
+		}
+		// 0.9.62: gore is asked for, but the health left forbids it most of the time
+		bool GoreHeld() const { return byHealth && std::ranges::any_of(groups, [](const Group& g) { return g.on && g.gore > 0; }); }
 
 		const Group& For(int a_group) const { return groups[std::clamp(a_group, 0, kGroups - 1)]; }
 

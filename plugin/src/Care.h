@@ -5,6 +5,7 @@
 namespace PCS::Care
 {
 	void Connect();  // reads ProceduralCombatScars_Care.ini, listens to what is drunk
+	void Translate();  // 0.9.62, main thread: our objects' names in the language shown now
 
 	// main thread
 	void Worst();                                    // the key: the worst wound, with what is carried

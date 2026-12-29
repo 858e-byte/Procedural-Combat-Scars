@@ -124,11 +124,18 @@ namespace PCS::Scars
 				known.clear();
 			return known[key] = !person;
 		}
+		// 0.9.62 (a test in game, 28/12: a wolf's wounds gone or on one side only): the Dismemberment mod hangs its own pieces on a body it cuts,
+		// the flesh of the cut end, the blood round it, named as the skin with a $ after ("WolfREDUCED_outfit$"), whose parts hold other
+		// vertices than their counts say (its log). Taken for the wolf's skin, they made its real one a fur shell; a "Cuirass$" stopped blows
+		bool IsCutFlesh(std::string_view a_name) { return a_name.ends_with('$'); }
+
 		Part PartOf(RE::BSGeometry* a_geom)
 		{
 			const auto name = Lower(a_geom->name.c_str());
 			if (IsDcmf(a_geom))
 				return Part::kOverlay;  // 0.9.55: before all else: the rest of the name is the player's
+			if (IsCutFlesh(name))
+				return Part::kNone;
 			// 0.9.41: the separate genital pieces of 3BA, SoftBody, SOS, TRX...: never the skin a blow marks (a log with SoftBody:
 			// under a fur armour, the blows to the trunk went onto '3BA_Anus' and '3BA_Vagina', left bare by the armour; armour off, the body
 			// 'Softbody' took none of them back, they stayed on its '2Anus', '2Vagina'). Their skin is the body's: what is on the body shows there
@@ -253,6 +260,7 @@ namespace PCS::Scars
 					o_mesh.tris.push_back(tri);
 				}
 			}
+			Skin::MakeBoxes(o_mesh);  // 0.9.62
 			return nullptr;
 		}
 
@@ -1156,7 +1164,7 @@ namespace PCS::Scars
 				return false;
 			const auto name = Lower(a_geom->name.c_str());
 			if (name.find("[ovl") != std::string::npos || name.find("[sovl") != std::string::npos || name.find("virtual") != std::string::npos || name.find("collision") != std::string::npos ||
-				name.find("hair") != std::string::npos)
+				name.find("hair") != std::string::npos || IsCutFlesh(name))
 				return false;
 			// hair stops nothing (0.9.4's log: "stopped by 'Hair'"): a piece worn only on the hair's slots (31, 41)
 			if (auto* d = netimmerse_cast<RE::BSDismemberSkinInstance*>(a_geom->GetGeometryRuntimeData().skinInstance.get())) {
@@ -3166,6 +3174,7 @@ namespace PCS::Scars
 				const auto knew = std::move(k.known);
 				k.placed.clear();
 				k.known.clear();
+				bool part = false;  // 0.9.62: a few ms of it a frame: 128 marks placed at once on a body just changed took 65 to 143 ms (log of 28/12)
 				for (auto& m : g_me->marks) {
 					Skin::Placed to;
 					const bool   across = s.head != (m.head != 0);  // 0.9.55: the other side of the neck's seam
@@ -3179,6 +3188,11 @@ namespace PCS::Scars
 						k.known.emplace(m.id, it->second);
 						continue;
 					}
+					if (part || (!moves && enough())) {  // never a face: it is read anew each time, and would never end
+						part = true;
+						continue;
+					}
+					worked = true;
 					if (across) {
 						if (Neck::Reaches(*k.mesh, m, own)) {
 							to = own;
@@ -3192,6 +3206,17 @@ namespace PCS::Scars
 					else if (Magic::IsZone(m.chop) && m.half > 5.0f)  // a large one is on every skin around
 						k.placed.emplace_back(m.id, Skin::Placed{ m.at, m.way, m.face, m.half, m.wide });
 					k.known.emplace(m.id, across ? print_ : PrintOf(m));  // its own skin may just have moved it
+				}
+				if (part) {  // the rest in the next frame: until then what it showed, as it was
+					k.marks = 0;
+					left = true;
+					if (k.skin) {
+						painted.try_emplace(kind, k.skin);
+						bases.emplace_back(kind, k.mesh);
+						snap->map[s.geom.get()] = { k.skin, false };
+						snap->keep.push_back(s.geom);
+					}
+					continue;
 				}
 				k.marks = MarksPrint(s.head);  // after: a mark on its own skin may just have moved
 				if (!moves || first)

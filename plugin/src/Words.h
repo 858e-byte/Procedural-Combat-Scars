@@ -34,7 +34,24 @@ namespace PCS::Words
 			std::string                                                     language;
 			bool                                                            french = false;
 			std::unordered_map<std::string, std::string, Hash, std::equal_to<>> said;
+			std::vector<std::uint16_t>                                      letters;  // 0.9.62: those beyond plain ones, each once
 		};
+		// 0.9.62: the letters of a text (UTF-8) from U+0080 up; what does not fit in 16 bits is left out, no font of the menu can have it
+		inline void Letters(std::string_view a_text, std::vector<std::uint16_t>& io)
+		{
+			for (std::size_t i = 0; i < a_text.size();) {
+				const auto        c = static_cast<unsigned char>(a_text[i]);
+				const std::size_t n = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
+				if (n > 1 && i + n <= a_text.size()) {
+					std::uint32_t u = c & (0xFFu >> (n + 1));
+					for (std::size_t k = 1; k < n; ++k)
+						u = (u << 6) | (static_cast<unsigned char>(a_text[i + k]) & 0x3Fu);
+					if (u >= 0x80 && u < 0x10000)
+						io.push_back(static_cast<std::uint16_t>(u));
+				}
+				i += n;
+			}
+		}
 		// the tables are never freed: the menu (another thread) may hold a word of the last one. A few hundred KB each time one is read
 		inline std::atomic<const Table*> g_now = nullptr;
 		inline std::string               Upper(std::string s)
@@ -48,6 +65,14 @@ namespace PCS::Words
 	{
 		const auto* t = detail::g_now.load(std::memory_order_acquire);
 		return t && t->french;
+	}
+
+	// 0.9.62: the letters the words shown now need, beyond plain ones (none for the mod's own English and French). Good for as long as the game runs
+	inline const std::vector<std::uint16_t>& Letters()
+	{
+		static const std::vector<std::uint16_t> none;
+		const auto*                             t = detail::g_now.load(std::memory_order_acquire);
+		return t ? t->letters : none;
 	}
 
 	// 0.9.55: a text with numbers in it: each {} in turn. Never std::format: a translation may have lost one
@@ -128,6 +153,10 @@ namespace PCS::Words
 				t->said.insert_or_assign(en, said);
 			}
 		r.lines = t->said.size();
+		for (auto& [en, said] : t->said)
+			detail::Letters(said, t->letters);
+		std::ranges::sort(t->letters);
+		t->letters.erase(std::ranges::unique(t->letters).begin(), t->letters.end());
 		const std::scoped_lock l(lock);
 		detail::g_now.store(t.get(), std::memory_order_release);
 		all.push_back(std::move(t));

@@ -589,8 +589,12 @@ namespace PCS::Rules
 		if (a_limit == kNoLimit)
 			return;
 		const float is = io.shape == kCrush ? (std::max)(io.half, io.deep) : io.half, most = a_limit == kSmallOnly ? 4.5f : 10.0f;
-		if (is > most)
-			Smaller(io, most / is);
+		if (is <= most)
+			return;
+		Smaller(io, most / is);  // never to less than a fifth: a giant's greatsword would still be 6 units long
+		io.half = (std::min)(io.half, most);
+		if (io.shape == kCrush)
+			io.deep = (std::min)(io.deep, most);
 	}
 
 	// ---- time
@@ -787,11 +791,11 @@ namespace PCS::Rules
 		const bool bite = !burn && (k == 2 || k == 21 || k == 26 || k == 43 || k == 44 || k == 52 || k == 53);
 		const bool hole = k == 3 || k == 56;
 		const bool gore = !burn && (deepest || k == 22 || k == 23 || (k >= 27 && k <= 30));
-		const bool small = !burn && !bite && !hole && !gore && half < 3.2f && lightest;
+		const bool slight = !burn && !bite && !hole && !gore && half < 3.2f && lightest;
 		const bool trunk = !r.head && !r.arm && !r.leg && !r.foot;
-		r.brow = r.head && z > 125.5f && !hole && !burn && !small;
-		r.band = r.brow || (trunk && !small && !burn && !hole && !bite && (gore || half > 5.5f) && z > 74.5f - 1.1f * (std::max)(x - 3.0f, 0.0f));
-		r.is = !small && (r.arm || r.leg || r.foot || r.band);
+		r.brow = r.head && z > 125.5f && !hole && !burn && !slight;
+		r.band = r.brow || (trunk && !slight && !burn && !hole && !bite && (gore || half > 5.5f) && z > 74.5f - 1.1f * (std::max)(x - 3.0f, 0.0f));
+		r.is = !slight && (r.arm || r.leg || r.foot || r.band);
 		r.ax = r.arm ? Skin::Unit({ m.at.x < 0.0f ? -0.37f : 0.37f, 0.0f, -0.93f }) : r.foot ? Skin::V3{ 0, 1, 0 } : Skin::V3{ 0, 0, 1 };
 		r.at = m.at;
 		if (r.brow)
