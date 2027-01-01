@@ -19,8 +19,10 @@
 #include "Render.h"
 #include "SaveFormat.h"
 #include "Settings.h"
+#include "SkyrimNetWounds.h"
 #include "Words.h"
 #include "Sprint.h"
+#include "WoundContext.h"
 
 #include <deque>
 #include <execution>
@@ -547,6 +549,27 @@ namespace PCS::Scars
 		Body                                 g_player;
 		std::unordered_map<RE::FormID, Body> g_others;
 		Body*                                g_me = &g_player;
+		// 0.9.63, for SkyrimNet: the wounds of the player and the followers in words, told again at each Tick, read by its threads
+		std::mutex                                  g_contextLock;
+		std::unordered_map<RE::FormID, std::string> g_context;
+		void TellContext()  // main thread
+		{
+			if (!SkyrimNetWounds::On())
+				return;
+			std::unordered_map<RE::FormID, std::string> next;
+			const auto add = [&](RE::Actor* a_who, const Body& a_body) {
+				if (!a_who || a_body.marks.empty() || IsBeast(a_who))  // a beast form shows none of them
+					return;
+				if (const auto words = WoundContext::Summary(a_body.marks); !words.empty())
+					next.emplace(a_who->GetFormID(), WoundContext::Json(words));
+			};
+			add(RE::PlayerCharacter::GetSingleton(), g_player);
+			for (const auto& [id, b] : g_others)
+				if (auto* a = RE::TESForm::LookupByID<RE::Actor>(id); a && a->IsPlayerTeammate())
+					add(a, b);
+			std::scoped_lock l(g_contextLock);
+			g_context.swap(next);
+		}
 		std::size_t                          MostPlayer() { return static_cast<std::size_t>(std::clamp(Settings::Get().most, 16, static_cast<int>(Bake::kMost))); }
 		constexpr std::size_t                kMostOther = 16, kMostOthers = 48, kMostFollower = 48;  // 0.9.15: a follower is seen all along
 
@@ -1365,6 +1388,12 @@ namespace PCS::Scars
 	{
 		std::scoped_lock l(g_viewLock);
 		return g_team;
+	}
+	std::string ContextOf(RE::FormID a_who)
+	{
+		std::scoped_lock l(g_contextLock);
+		const auto       it = g_context.find(a_who);
+		return it == g_context.end() ? WoundContext::Json({}) : it->second;
 	}
 	std::vector<Blow> Blows()
 	{
@@ -3415,6 +3444,8 @@ namespace PCS::Scars
 		g_strikes.clear();
 		g_stand.reset();
 		Clear();
+		std::scoped_lock l(g_contextLock);  // 0.9.63
+		g_context.clear();
 	}
 
 	void ForgetOthers()
@@ -3449,6 +3480,7 @@ namespace PCS::Scars
 		if (auto* me = RE::PlayerCharacter::GetSingleton())
 			Gear::Update(me, g_player.marks);  // 0.9.41
 		if (g_others.empty()) {
+			TellContext();  // 0.9.63
 			Foes::Tick({});
 			std::scoped_lock l(g_viewLock);
 			g_team.clear();
@@ -3512,6 +3544,7 @@ namespace PCS::Scars
 			std::scoped_lock l(g_viewLock);
 			g_team = std::move(team);
 		}
+		TellContext();  // 0.9.63
 		for (const auto id : due) {  // 0.9.45: one a frame, no longer three at once
 			if (++done > 3)
 				break;

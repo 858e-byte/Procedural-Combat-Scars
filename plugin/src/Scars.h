@@ -121,6 +121,7 @@ namespace PCS::Scars
 		int           skins = 0;  // on how many skins it shows now
 	};
 	std::vector<View> List();
+	std::string       ContextOf(RE::FormID a_who);  // 0.9.63, for SkyrimNet, any thread: {"summary":"..."}, empty for one without wounds
 	struct Blow  // 0.9.41: one of the last blows and spells on the player, and what came of it (the menu's "Last blows")
 	{
 		std::uint64_t n = 0;

@@ -12,7 +12,7 @@ Windows, dans PowerShell, depuis le dossier `plugin`.
 |---|---|
 | `build.cmd` | compile `ProceduralCombatScars.dll` |
 | `tools\bake_shader.ps1` | compile la peinture (`shaders\PCS\Bake_*.cso`) ; à relancer après un changement de `Bake.hlsl` ou de ses `.hlsli` |
-| `pack.ps1` | fait le zip dans `dist` (DLL, INI, modèle de traduction, `Scars.hlsli`, `.cso`, objets de soin, licences) ; la version est lue dans `xmake.lua` ; s'arrête si un fichier contient le nom ou un dossier du PC |
+| `pack.ps1` | fait le zip dans `dist` (DLL, INI, modèle de traduction, `Scars.hlsli`, `.cso`, textes pour SkyrimNet, objets de soin, licences) ; la version est lue dans `xmake.lua` ; s'arrête si un fichier contient le nom ou un dossier du PC |
 | `python patches\make_patches.py <EVG> <Wounds Animations> dist` | patchs d'animation, depuis les deux mods extraits (Python 3) |
 | `python patches\make_poses.py <clips> dist` | add-on des poses, depuis le dossier de ses clips `.hkx` (pas dans le dépôt) |
 | `dotnet run -c Release` dans `care\gen`, puis `care\pack_care.ps1` | add-on des soins (.NET 10), avec le rouleau et la toile de ses bandages bruns (`care\data`) ; même version que le mod, lue dans `xmake.lua` |

@@ -1,0 +1,12 @@
+{% if render_mode == "full" or render_mode == "thoughts" or render_mode == "transform" or render_mode == "dialogue_target" %}
+{% set pcs = pcs_wound_context(actorUUID) %}
+{% if existsIn(pcs, "summary") and pcs.summary != "" %}
+Current bodily marks tracked by Combat Scars (may be concealed by clothes or armour): {{ pcs.summary }}.
+
+Observe only marks that are plausibly visible or already known to you. Do not infer that covered injuries are visible, that every mark hurts, or that healed scars are fresh wounds.
+
+Emotional reactions should reflect the severity, freshness and location of injuries, the circumstances in which they were sustained, and the observer's personality and relationship with the injured person. Serious or deep fresh wounds may evoke genuine worry, tenderness, protectiveness, alarm or offers of assistance, particularly from close companions and loved ones. Minor or healing wounds generally warrant more restrained reactions. Bandaged wounds may still warrant concern when severe.
+
+Allow concern to emerge naturally through dialogue, gestures and behaviour rather than clinical descriptions. React only when relevant; do not repeatedly discuss the same injury or exaggerate its severity.
+{% endif %}
+{% endif %}

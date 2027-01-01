@@ -34,6 +34,7 @@
 #include "Settings.h"
 #include "Words.h"
 #include "ShaderHook.h"
+#include "SkyrimNetWounds.h"
 #include "Sprint.h"
 
 #include <filesystem>
@@ -117,6 +118,7 @@ namespace
 			PCS::Menu::Register();
 			PCS::Roll::Preload(PCS::Care::AnyBrown());  // 0.9.49
 			PCS::Gear::PoseThere();
+			PCS::SkyrimNetWounds::Register();  // 0.9.63
 			PCS::ShaderHook::LogSummary();
 			break;
 		case SKSE::MessagingInterface::kNewGame:

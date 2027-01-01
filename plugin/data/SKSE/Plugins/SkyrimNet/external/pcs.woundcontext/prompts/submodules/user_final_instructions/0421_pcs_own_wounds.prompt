@@ -1,0 +1,7 @@
+{% if render_mode == "full" or render_mode == "thoughts" or render_mode == "transform" %}
+{% set pcs_own = pcs_wound_context(npc.UUID) %}
+{% if existsIn(pcs_own, "summary") and pcs_own.summary != "" %}
+Your own current bodily marks (Combat Scars): {{ pcs_own.summary }}.
+You may privately notice discomfort appropriate to recent injuries. Healed marks are not active wounds. You do not need to mention injuries unless relevant to the moment. Do not invent treatment, pain severity, incapacity or injuries not supported by the scene.
+{% endif %}
+{% endif %}

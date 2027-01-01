@@ -2,7 +2,7 @@
 
 Mod Skyrim SE (SKSE, **sans ESP**) : les coups et les sorts laissent des plaies sur la peau du joueur, de ses suivants, des PNJ et des bêtes, là où ils ont touché. Elles passent de plaie ouverte à croûte, à marque rose, puis à cicatrice pâle au fil des jours du jeu, et se soignent. Tout est peint par le mod dans des textures faites en jeu et dessiné par son propre shader dans Community Shaders.
 
-*English: an SKSE plugin for Skyrim SE (no ESP). Blows and spells leave wounds on the skin of the player, followers, NPCs and beasts, where they struck. Wounds go from open to scab to pink to pale scar over the game's days, and can be treated (healing potions and spells, by their strength; linen wraps; balms such as honey). Bandages go from white to raw linen, as you like; the optional Care add-on has brown ones for dark skins. Everything is painted by the plugin into textures made in game and drawn through Community Shaders. Enemies feel their wounds, people remark on yours. Optional gore. The menu is in English or French, or in another language with a translation file.*
+*English: an SKSE plugin for Skyrim SE (no ESP). Blows and spells leave wounds on the skin of the player, followers, NPCs and beasts, where they struck. Wounds go from open to scab to pink to pale scar over the game's days, and can be treated (healing potions and spells, by their strength; linen wraps; balms such as honey). Bandages go from white to raw linen, as you like; the optional Care add-on has brown ones for dark skins. Everything is painted by the plugin into textures made in game and drawn through Community Shaders. Enemies feel their wounds, people remark on yours; with SkyrimNet (optional, by mixi66), its characters know your wounds and may react to them. Optional gore. The menu is in English or French, or in another language with a translation file.*
 
 Ce dépôt contient le **code source** du mod (GPL-3.0). Chaque version publiée a sa branche `release/<version>`.
 
@@ -20,12 +20,13 @@ Ce dépôt contient le **code source** du mod (GPL-3.0). Chaque version publiée
 - **Infections** (à cocher) : un risque propre à chaque sorte de plaie. **Saleté et lavage** avec Dirt and Blood ou Bathing in Skyrim.
 - **Vampires et loups-garous** guérissent plus vite et gardent moins de cicatrices (réglable).
 - **Les gens en parlent** : plus de 2 000 répliques, en combat aussi, choisies selon la plaie, ce qui l'a faite, le lieu, leur métier, leur relation avec le joueur et leur caractère : certains se moquent, d'autres s'inquiètent (texte, voix anglaises par un add-on facultatif, ou voix seules). Les suivants ont un délai à eux, tous ensemble, ou se taisent.
+- **SkyrimNet** (facultatif) : ses personnages connaissent les plaies du joueur et des suivants (endroit, gravité, âge, bandage, ce qui les a faites) et peuvent y réagir. D'après le travail de **mixi66**.
 - **Réglages** du menu gardés dans `ProceduralCombatScars_User.ini`, qu'une mise à jour laisse tel quel ; profils Casual, Normal, Hard et Extreme, taille des nouvelles plaies ; les coups de son propre camp marquent ou non ; au choix, la vie restante limite la gravité des plaies.
 - **Langues** : anglais et français dans le mod ; une autre par un fichier `ProceduralCombatScars_<LANGUE>.ini`, fait depuis le modèle `ProceduralCombatScars_TRANSLATE_ME.txt`, et choisi dans le menu.
 - **Animations** (facultatif, avec Open Animation Replacer) : nos poses, où l'on tient la plaie qui fait le plus mal ; des patchs pour EVG Conditional Idles et Wounds Animations ; les gestes pour mettre et retirer un bandage, ou étaler un baume ; et des conditions pour les autres mods : `PCS_Treating`, `PCS_Wound`, `PCS_Bandaged`, `PCS_Burned`, `PCS_Poisoned`, `PCS_Worst`, `PCS_Sling`, avec l'endroit (« left wrist », « ribs »…).
 
 ## Requis
-SKSE, Address Library, **Community Shaders** (1.x ; 2.0.6, 2.0.8 et 2.1.5 ; Lite ; ou ses forks Bottled Shaders 2.0.14 à 2.0.17, Open Shaders 2.27, Rogue Shaders 1.5). Conseillés : Core Impact Framework, SKSE Menu Framework. Facultatifs : Open Animation Replacer, Procedural Armor Destruction, Spell Perk Item Distributor, Dirt and Blood ou Bathing in Skyrim, Immersive Diseases. Avec Shader Bridge, un fichier du mod réserve la place de texture des plaies.
+SKSE, Address Library, **Community Shaders** (1.x ; 2.0.6, 2.0.8 et 2.1.5 ; Lite ; ou ses forks Bottled Shaders 2.0.14 à 2.0.17, Open Shaders 2.27, Rogue Shaders 1.5). Conseillés : Core Impact Framework, SKSE Menu Framework. Facultatifs : Open Animation Replacer, Procedural Armor Destruction, Spell Perk Item Distributor, Dirt and Blood ou Bathing in Skyrim, Immersive Diseases, SkyrimNet. Avec Shader Bridge, un fichier du mod réserve la place de texture des plaies.
 
 **Installer** : avec un gestionnaire de mods, puis **vider le cache de shaders de Community Shaders** et relancer le jeu. Avec **Open Shaders**, le vider depuis son menu en jeu (sinon il prend ses shaders précompilés, sans les cicatrices) et désactiver « Enable Async ».
 
@@ -36,7 +37,7 @@ SKSE, Address Library, **Community Shaders** (1.x ; 2.0.6, 2.0.8 et 2.1.5 ; Lite
 |---|---|
 | `plugin/src` | le plugin SKSE (C++, CommonLibSSE-NG, xmake) |
 | `plugin/shaders/PCS` | la peinture des plaies (`Bake.hlsl`) et leur lecture dans le jeu (`Scars.hlsli`) |
-| `plugin/data` | INI, liste des soins, modèle de traduction, fichier SPID, fichier pour Shader Bridge, nos objets de soin : rouleau de bande, pot de baume, écharpe, attelles (modèles et textures) |
+| `plugin/data` | INI, liste des soins, modèle de traduction, fichier SPID, fichier pour Shader Bridge, textes pour SkyrimNet, nos objets de soin : rouleau de bande, pot de baume, écharpe, attelles (modèles et textures) |
 | `plugin/models` | les scripts qui font ces objets (PyNifly) |
 | `extern` | en-têtes publics de SKSE Menu Framework et de Core Impact Framework |
 | `plugin/care` | le générateur de l'add-on facultatif des soins : bandages, baumes, ciseaux (Mutagen) ; le modèle et les textures de ses bandages bruns (`care/data`) |
@@ -46,4 +47,4 @@ SKSE, Address Library, **Community Shaders** (1.x ; 2.0.6, 2.0.8 et 2.1.5 ; Lite
 Construire : voir [BUILD.md](BUILD.md).
 
 ## Licence
-GPL-3.0 ou plus récente ([LICENSE](LICENSE)). Aucune texture ni aucun code d'un autre mod de cicatrices ; parties reprises de Procedural Armor Destruction (même auteur).
+GPL-3.0 ou plus récente ([LICENSE](LICENSE)). Aucune texture ni aucun code d'un autre mod de cicatrices ; parties reprises de Procedural Armor Destruction (même auteur). Support de SkyrimNet : **mixi66** (`SkyrimNetWounds.cpp`, `WoundContext.h` et les textes de `data/SKSE/Plugins/SkyrimNet`), GPL-3.0 ou plus récente.

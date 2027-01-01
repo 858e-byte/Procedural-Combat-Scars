@@ -1,0 +1,10 @@
+{
+  "id": "pcs.woundcontext",
+  "type": "bundle",
+  "title": "Procedural Combat Scars - Wound Awareness",
+  "description": "Characters know the wounds and scars of the player and of the followers, as Procedural Combat Scars shows them, and may react to them. Read only: adds no wound, healing, event or action.",
+  "author": "mixi66, nozarashi001",
+  "version": "1.0.0",
+  "min_skyrimnet_version": "0.25.0",
+  "tags": ["injury", "immersion"]
+}
